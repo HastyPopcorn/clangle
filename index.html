@@ -233,6 +233,51 @@
     to   { transform: translateX(-50%) scale(1.06); }
   }
   #error { top: 130px; }
+
+  /* The VERY LARGE gnome */
+  .gnome {
+    position: fixed;
+    bottom: 0;
+    left: 50%;
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    pointer-events: none;   /* you can still draw straight through him */
+    user-select: none;
+    animation: gnome-visit 3.4s ease-in-out forwards;
+  }
+  .gnome svg { height: 72vh; max-width: 96vw; width: auto; display: block; filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.45)); }
+  .gnome .bubble {
+    position: relative;
+    margin-bottom: 14px;
+    padding: 10px 28px;
+    font-size: clamp(2rem, 8vw, 4.5rem);
+    font-weight: 800;
+    color: #222;
+    background: #fff;
+    border: 5px solid #222;
+    border-radius: 28px;
+    white-space: nowrap;
+  }
+  .gnome .bubble::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    bottom: -22px;
+    margin-left: -14px;
+    border: 14px solid transparent;
+    border-top: 18px solid #222;
+    border-bottom: 0;
+  }
+  @keyframes gnome-visit {
+    0%   { transform: translate(-50%, 105%); }
+    12%  { transform: translate(-50%, 0); }
+    86%  { transform: translate(-50%, 0); }
+    100% { transform: translate(-50%, 105%); }
+  }
+  .delta.huge { font-size: 5.5rem; z-index: 9; }
+  .delta.neutral { color: #fff; }
 </style>
 </head>
 <body>
@@ -278,6 +323,11 @@
   const SHARK_PENALTY = 25;       // points lost per square eaten
   const SHARK_BOUNTY = 25;        // points for tapping a shark to scare it off
 
+  // The gnome visits every 10 seconds: VERY LARGE, says hello, random points
+  const GNOME_EVERY_MS = 10000;
+  const GNOME_MAX_POINTS = 1000;  // random between -1000 and +1000
+  const GNOME_TEXT = "hello bro...";
+
   const stage = document.getElementById("stage");
   const map = document.getElementById("map");
   const hint = document.getElementById("hint");
@@ -294,7 +344,8 @@
   const startTime = Date.now();
   const stats = {
     score: 0, peak: 0, drawn: 0, wins: 0, losses: 0, horses: 0,
-    fish: 0, fishCaught: 0, squaresLost: 0, sharksScared: 0, history: []
+    fish: 0, fishCaught: 0, squaresLost: 0, sharksScared: 0,
+    gnomes: 0, gnomePoints: 0, history: []
   };
 
   // ---- image preloading ----
@@ -621,6 +672,54 @@
     setTimeout(() => removeSwimmer(s), 800);
   }
 
+  // ---- the gnome ----
+  const GNOME_SVG = `
+    <svg viewBox="0 0 300 440" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <!-- boots -->
+      <ellipse cx="108" cy="425" rx="42" ry="16" fill="#5b3a29"/>
+      <ellipse cx="192" cy="425" rx="42" ry="16" fill="#5b3a29"/>
+      <!-- tunic -->
+      <path d="M58 430 C58 330 90 290 150 290 C210 290 242 330 242 430 Z" fill="#2a6f97"/>
+      <rect x="58" y="372" width="184" height="16" fill="#3b2a1c"/>
+      <rect x="138" y="368" width="24" height="24" rx="4" fill="#f2c94c"/>
+      <!-- face -->
+      <ellipse cx="150" cy="205" rx="68" ry="58" fill="#f1c9a5"/>
+      <!-- beard -->
+      <path d="M78 215 C70 300 110 372 150 392 C190 372 230 300 222 215 C200 250 100 250 78 215 Z" fill="#fafafa" stroke="#d9d9d9" stroke-width="3"/>
+      <!-- moustache -->
+      <ellipse cx="122" cy="246" rx="34" ry="17" fill="#fafafa" stroke="#d9d9d9" stroke-width="3"/>
+      <ellipse cx="178" cy="246" rx="34" ry="17" fill="#fafafa" stroke="#d9d9d9" stroke-width="3"/>
+      <!-- nose -->
+      <circle cx="150" cy="226" r="24" fill="#ef8f8f"/>
+      <circle cx="142" cy="219" r="6" fill="#f7baba"/>
+      <!-- eyes (half-lidded, very "bro") -->
+      <circle cx="118" cy="198" r="8" fill="#1b1b1b"/>
+      <circle cx="182" cy="198" r="8" fill="#1b1b1b"/>
+      <path d="M102 193 H134 M166 193 H198" stroke="#7a4a2b" stroke-width="7" stroke-linecap="round"/>
+      <!-- hat -->
+      <path d="M150 6 C176 70 226 120 248 178 C200 166 100 166 52 178 C74 120 124 70 150 6 Z" fill="#d62828"/>
+      <path d="M44 180 C100 160 200 160 256 180 C256 194 244 198 150 198 C56 198 44 194 44 180 Z" fill="#a61c1c"/>
+    </svg>`;
+
+  function spawnGnome() {
+    const gnome = document.createElement("div");
+    gnome.className = "gnome";
+    gnome.innerHTML = `<div class="bubble">${GNOME_TEXT}</div>${GNOME_SVG}`;
+    gnome.addEventListener("animationend", () => gnome.remove());
+    document.body.appendChild(gnome);
+
+    // Random integer from -1000 to +1000 (inclusive)
+    const delta = Math.floor(Math.random() * (GNOME_MAX_POINTS * 2 + 1)) - GNOME_MAX_POINTS;
+    stats.gnomes++;
+    stats.gnomePoints += delta;
+    updateScore(delta);
+
+    const text = delta > 0 ? `+${delta}` : delta < 0 ? `−${Math.abs(delta)}` : "±0";
+    const cls = delta > 0 ? "plus" : delta < 0 ? "minus" : "neutral";
+    popText(text, `${cls} big huge`, window.innerWidth / 2, window.innerHeight * 0.5);
+  }
+  setInterval(spawnGnome, GNOME_EVERY_MS);
+
   // ---- share ----
   function formatTime(ms) {
     const total = Math.floor(ms / 1000);
@@ -652,6 +751,7 @@
       `🎣 Fish caught in boxes: ${s.fishCaught} (+${FISH_BONUS} each!) 💰🤑`,
       `🦈 Squares eaten by sharks: ${s.squaresLost} 😱🍽️`,
       `😤 Sharks scared off: ${s.sharksScared} 💪🛡️`,
+      `🧙 Gnome visits: ${s.gnomes} 🍄 (net ${s.gnomePoints >= 0 ? "+" : "−"}${Math.abs(s.gnomePoints)} pts) 🎰🎲`,
       `⏱️ Time played: ${formatTime(Date.now() - startTime)} ⌛`
     ];
 
