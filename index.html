@@ -184,17 +184,55 @@
     100% { opacity: 0; transform: translate(-50%, -160%) scale(1); }
   }
 
-  /* Swimming fish */
-  .fish {
+  /* Swimming fish (good) and sharks (danger) */
+  .fish, .shark {
     position: fixed;
     left: 0;
     z-index: 5;
-    font-size: 3.2rem;
     line-height: 1;
-    pointer-events: none;
     user-select: none;
     will-change: transform;
   }
+  .fish { pointer-events: none; }
+  .shark {
+    pointer-events: auto;   /* tap the shark to scare it off */
+    cursor: pointer;
+    touch-action: none;
+    filter: drop-shadow(0 0 14px rgba(255, 0, 0, 0.8));
+  }
+
+  /* Bigger / scarier popups */
+  .delta { white-space: nowrap; }
+  .delta.big { font-size: 3.2rem; }
+  .delta.danger { color: #ff3b3b; }
+
+  /* Shark warning banner */
+  #warning {
+    position: fixed;
+    top: 64px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 8;
+    display: none;
+    max-width: calc(100% - 32px);
+    box-sizing: border-box;
+    padding: 12px 20px;
+    font-size: 1.15rem;
+    font-weight: 800;
+    text-align: center;
+    color: #fff;
+    background: #d60000;
+    border: 3px solid #fff;
+    border-radius: 14px;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.4);
+    pointer-events: none;
+    animation: pulse 0.5s ease-in-out infinite alternate;
+  }
+  @keyframes pulse {
+    from { transform: translateX(-50%) scale(1); }
+    to   { transform: translateX(-50%) scale(1.06); }
+  }
+  #error { top: 130px; }
 </style>
 </head>
 <body>
@@ -204,6 +242,7 @@
   <div id="hint">Click and drag anywhere to draw a square</div>
   <button id="reset" type="button">Clear squares</button>
   <div id="error"></div>
+  <div id="warning">⚠️🦈 SHARK INCOMING! Tap it to scare it off! 🦈⚠️</div>
   <div id="toast"></div>
   <button id="share" type="button">📤 Share my score 🎉</button>
 
@@ -229,7 +268,15 @@
   const WIN_CHANCE = 0.5;       // 50% +10, otherwise -10
   const HORSE_CHANCE = 0.35;    // 35% chance of a horse
   const FISH_EVERY_MS = 10000;  // a fish appears every 10 seconds
-  const FISH_SWIM_MS = 7000;    // how long a fish takes to cross the screen
+  const FISH_MIN_PX = 32;       // fish come in random sizes...
+  const FISH_MAX_PX = 112;      // ...between these two
+  const FISH_BONUS = 100;       // a fish fully inside a square = +100
+
+  // Danger: sharks eat your squares!
+  const SHARK_EVERY_MS = 20000;   // a shark shows up every 20 seconds
+  const SHARK_WARNING_MS = 2500;  // warning banner before it arrives
+  const SHARK_PENALTY = 25;       // points lost per square eaten
+  const SHARK_BOUNTY = 25;        // points for tapping a shark to scare it off
 
   const stage = document.getElementById("stage");
   const map = document.getElementById("map");
@@ -245,7 +292,10 @@
   let mapUrl = null, horseUrl = null;
   let squares = [];                       // persisted squares (DOM elements)
   const startTime = Date.now();
-  const stats = { score: 0, peak: 0, drawn: 0, wins: 0, losses: 0, horses: 0, fish: 0, history: [] };
+  const stats = {
+    score: 0, peak: 0, drawn: 0, wins: 0, losses: 0, horses: 0,
+    fish: 0, fishCaught: 0, squaresLost: 0, sharksScared: 0, history: []
+  };
 
   // ---- image preloading ----
   function loadFirst(sources, i = 0) {
@@ -284,14 +334,18 @@
     scoreEl.textContent = "Score: " + stats.score;
   }
 
-  function popDelta(delta, x, y) {
+  function popText(text, cls, x, y) {
     const el = document.createElement("div");
-    el.className = "delta " + (delta > 0 ? "plus" : "minus");
-    el.textContent = (delta > 0 ? "+" : "−") + Math.abs(delta);
+    el.className = "delta " + cls;
+    el.textContent = text;
     el.style.left = x + "px";
     el.style.top = y + "px";
     el.addEventListener("animationend", () => el.remove());
     document.body.appendChild(el);
+  }
+
+  function popDelta(delta, x, y) {
+    popText((delta > 0 ? "+" : "−") + Math.abs(delta), delta > 0 ? "plus" : "minus", x, y);
   }
 
   function addHorse(sq, size) {
@@ -411,32 +465,161 @@
 
   resetBtn.addEventListener("click", clearAll);
 
-  // ---- fish every 10 seconds ----
-  function spawnFish() {
+  // ---- swimmers: fish (good) and sharks (danger) ----
+  const swimmers = new Set();
+  let loopRunning = false;
+
+  function shrink(r, f) {
+    const dx = r.width * f, dy = r.height * f;
+    return { left: r.left + dx, right: r.right - dx, top: r.top + dy, bottom: r.bottom - dy };
+  }
+  function inside(inner, outer) {
+    return inner.left >= outer.left && inner.right <= outer.right &&
+           inner.top >= outer.top && inner.bottom <= outer.bottom;
+  }
+  function overlaps(a, b) {
+    return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+  }
+
+  function removeSwimmer(s) {
+    s.done = true;
+    s.el.remove();
+    swimmers.delete(s);
+  }
+
+  // Send an emoji swimming across the screen at a random height
+  function launch(emoji, sizePx, duration, cls, type) {
     const w = window.innerWidth, h = window.innerHeight;
-    const fish = document.createElement("div");
-    fish.className = "fish";
-    fish.textContent = "🐟";
+    const el = document.createElement("div");
+    el.className = cls;
+    el.textContent = emoji;
+    el.style.fontSize = sizePx + "px";
+
+    const topMin = 70, topMax = Math.max(topMin + 20, h - sizePx - 20);
+    el.style.top = (topMin + Math.random() * (topMax - topMin)) + "px";
 
     const fromLeft = Math.random() < 0.5;
-    const baseY = 70 + Math.random() * Math.max(40, h - 240);
-    fish.style.top = baseY + "px";
-
-    const x0 = fromLeft ? -90 : w + 90;
-    const x1 = fromLeft ? w + 90 : -90;
-    const flip = fromLeft ? -1 : 1; // the fish emoji faces left by default
+    const x0 = fromLeft ? -sizePx * 1.6 : w + sizePx * 0.4;
+    const x1 = fromLeft ? w + sizePx * 0.4 : -sizePx * 1.6;
+    const flip = fromLeft ? -1 : 1; // these emoji face left by default
     const frames = [0, 0.25, 0.5, 0.75, 1].map((t, i) => {
       const x = x0 + (x1 - x0) * t;
-      const y = i % 2 === 0 ? -22 : 22; // wiggle as it swims
+      const y = i % 2 === 0 ? -18 : 18; // wiggle as it swims
       return { transform: `translate(${x}px, ${y}px) scaleX(${flip})` };
     });
 
-    document.body.appendChild(fish);
-    const anim = fish.animate(frames, { duration: FISH_SWIM_MS, easing: "linear" });
-    anim.onfinish = () => fish.remove();
+    document.body.appendChild(el);
+    const s = { el, type, done: false, anim: null };
+    s.anim = el.animate(frames, { duration, easing: "linear" });
+    s.anim.onfinish = () => removeSwimmer(s);
+    swimmers.add(s);
+    startLoop();
+    return s;
+  }
+
+  // One animation-frame loop checks fish-in-box and shark-bites
+  function startLoop() {
+    if (loopRunning) return;
+    loopRunning = true;
+    requestAnimationFrame(tick);
+  }
+
+  function tick() {
+    for (const s of swimmers) {
+      if (s.done) continue;
+      const r = shrink(s.el.getBoundingClientRect(), s.type === "fish" ? 0.15 : 0.2);
+      if (s.type === "fish") {
+        for (const sq of squares) {
+          if (inside(r, sq.getBoundingClientRect())) { catchFish(s, r); break; }
+        }
+      } else {
+        for (const sq of squares.slice()) {
+          if (overlaps(r, sq.getBoundingClientRect())) biteSquare(sq);
+        }
+      }
+    }
+    if (swimmers.size) requestAnimationFrame(tick); else loopRunning = false;
+  }
+
+  // Fish: random size, appears every 10 seconds
+  function spawnFish() {
+    const size = Math.round(FISH_MIN_PX + Math.random() * (FISH_MAX_PX - FISH_MIN_PX));
+    const duration = 5500 + Math.random() * 3500;
+    launch("🐟", size, duration, "fish", "fish");
     stats.fish++;
   }
   setInterval(spawnFish, FISH_EVERY_MS);
+
+  // Fully inside a square => caught!
+  function catchFish(s, r) {
+    s.done = true;
+    s.anim.pause();
+    stats.fishCaught++;
+    updateScore(FISH_BONUS);
+    popText(`🎣 +${FISH_BONUS}`, "plus big", (r.left + r.right) / 2, (r.top + r.bottom) / 2);
+    s.el.textContent = "🐟✨";
+    s.el.style.transition = "opacity 0.5s ease 0.5s";
+    s.el.style.opacity = "0";
+    setTimeout(() => removeSwimmer(s), 1100);
+  }
+
+  // ---- danger: sharks eat squares ----
+  const warning = document.getElementById("warning");
+
+  function sharkWarning() {
+    if (squares.length === 0) return; // nothing to eat yet
+    warning.style.display = "block";
+    setTimeout(() => {
+      warning.style.display = "none";
+      if (squares.length > 0) spawnShark();
+    }, SHARK_WARNING_MS);
+  }
+  setInterval(sharkWarning, SHARK_EVERY_MS);
+
+  function spawnShark() {
+    const size = Math.round(90 + Math.random() * 40);
+    const s = launch("🦈", size, 5000, "shark", "shark");
+    s.el.addEventListener("pointerdown", e => {
+      e.stopPropagation();
+      scareShark(s);
+    });
+  }
+
+  function biteSquare(sq) {
+    const i = squares.indexOf(sq);
+    if (i === -1) return;
+    squares.splice(i, 1);
+
+    const r = sq.getBoundingClientRect();
+    stats.squaresLost++;
+    stats.history.push("🦈");
+    updateScore(-SHARK_PENALTY);
+    popText(`🦈 CHOMP! −${SHARK_PENALTY}`, "danger", r.left + r.width / 2, r.top + r.height / 2);
+
+    const gone = sq.animate(
+      [{ opacity: 0.8, transform: "scale(1) rotate(0deg)" },
+       { opacity: 0, transform: "scale(0.4) rotate(18deg)" }],
+      { duration: 350, fill: "forwards" }
+    );
+    gone.onfinish = () => sq.remove();
+
+    if (squares.length === 0 && !current) clearAll(); // back to a blank page
+  }
+
+  function scareShark(s) {
+    if (s.done) return;
+    s.done = true;
+    s.anim.pause();
+    s.el.style.pointerEvents = "none";
+    stats.sharksScared++;
+    updateScore(SHARK_BOUNTY);
+    const r = s.el.getBoundingClientRect();
+    popText(`😤 Scared it off! +${SHARK_BOUNTY}`, "plus", r.left + r.width / 2, r.top + r.height / 2);
+    s.el.textContent = "💨";
+    s.el.style.transition = "opacity 0.5s ease 0.2s";
+    s.el.style.opacity = "0";
+    setTimeout(() => removeSwimmer(s), 800);
+  }
 
   // ---- share ----
   function formatTime(ms) {
@@ -465,13 +648,16 @@
       `✅ Wins (+${POINTS}): ${s.wins} 🎉🥳`,
       `❌ Losses (−${POINTS}): ${s.losses} 😭💔`,
       `🐴 Horses spotted: ${s.horses} 🏇🌾`,
-      `🐟 Fish seen: ${s.fish} 🎣🌊`,
+      `🐟 Fish seen: ${s.fish} 🌊👀`,
+      `🎣 Fish caught in boxes: ${s.fishCaught} (+${FISH_BONUS} each!) 💰🤑`,
+      `🦈 Squares eaten by sharks: ${s.squaresLost} 😱🍽️`,
+      `😤 Sharks scared off: ${s.sharksScared} 💪🛡️`,
       `⏱️ Time played: ${formatTime(Date.now() - startTime)} ⌛`
     ];
 
     if (s.history.length) {
       const recent = s.history.slice(-30);
-      lines.push("", "🗺️ My squares (🟩 win · 🟥 loss · 🐴 horse):");
+      lines.push("", "🗺️ My squares (🟩 win · 🟥 loss · 🐴 horse · 🦈 chomped):");
       for (let i = 0; i < recent.length; i += 10) {
         lines.push(recent.slice(i, i + 10).join(""));
       }
