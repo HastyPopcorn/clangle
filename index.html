@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Square on the World</title>
+<style>
+  html, body {
+    margin: 0;
+    height: 100%;
+    overflow: hidden;
+    background: #fff;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+
+  /* The world map photo, hidden until a square has been drawn */
+  #map {
+    position: fixed;
+    inset: 0;
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+    opacity: 0;
+    transition: opacity 0.8s ease;
+    z-index: 0;
+  }
+  #map.visible { opacity: 1; }
+
+  /* The square the user draws */
+  #square {
+    position: fixed;
+    display: none;
+    box-sizing: border-box;
+    background: #1d3557;
+    border: 2px solid #0b1b33;
+    opacity: 1;
+    transition: opacity 0.8s ease;
+    z-index: 1;
+    pointer-events: none;
+  }
+  #square.done { opacity: 0.8; }
+
+  #hint {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #9aa0a6;
+    font-size: 1.1rem;
+    letter-spacing: 0.02em;
+    text-align: center;
+    padding: 0 24px;
+    pointer-events: none;
+    user-select: none;
+    transition: opacity 0.3s ease;
+    z-index: 2;
+  }
+  #hint.hidden { opacity: 0; }
+
+  #reset {
+    position: fixed;
+    top: 14px;
+    right: 14px;
+    z-index: 3;
+    display: none;
+    padding: 8px 14px;
+    font: inherit;
+    font-size: 0.9rem;
+    color: #fff;
+    background: rgba(0, 0, 0, 0.55);
+    border: 0;
+    border-radius: 999px;
+    cursor: pointer;
+    backdrop-filter: blur(4px);
+  }
+  #reset:hover { background: rgba(0, 0, 0, 0.75); }
+
+  #error {
+    position: fixed;
+    bottom: 14px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 3;
+    display: none;
+    padding: 8px 14px;
+    font-size: 0.85rem;
+    color: #7a1f1f;
+    background: #fde8e8;
+    border-radius: 8px;
+  }
+
+  body.drawing { cursor: crosshair; }
+  #stage { position: fixed; inset: 0; touch-action: none; cursor: crosshair; z-index: 1; }
+</style>
+</head>
+<body>
+  <div id="map"></div>
+  <div id="stage"></div>
+  <div id="square"></div>
+  <div id="hint">Click and drag anywhere to draw a square</div>
+  <button id="reset" type="button">Clear</button>
+  <div id="error"></div>
+
+<script>
+(() => {
+  // Map image sources, tried in order. Drop your own "world-map.jpg" next to
+  // index.html to use it instead of the hosted copies.
+  const MAP_SOURCES = [
+    "world-map.jpg",
+    "https://commons.wikimedia.org/wiki/Special:FilePath/Land_ocean_ice_2048.jpg",
+    "https://commons.wikimedia.org/wiki/Special:FilePath/Whole_world_-_land_and_oceans.jpg"
+  ];
+
+  const MIN_SIZE = 20; // ignore accidental tiny drags (px)
+
+  const stage = document.getElementById("stage");
+  const square = document.getElementById("square");
+  const map = document.getElementById("map");
+  const hint = document.getElementById("hint");
+  const resetBtn = document.getElementById("reset");
+  const errorBox = document.getElementById("error");
+
+  let startX = 0, startY = 0, drawing = false, mapUrl = null;
+
+  // Find the first map source that actually loads, so the reveal is instant.
+  function loadMap(i = 0) {
+    return new Promise((resolve, reject) => {
+      if (i >= MAP_SOURCES.length) return reject(new Error("No map image could be loaded."));
+      const img = new Image();
+      img.onload = () => resolve(MAP_SOURCES[i]);
+      img.onerror = () => loadMap(i + 1).then(resolve, reject);
+      img.src = MAP_SOURCES[i];
+    });
+  }
+
+  // Start preloading straight away
+  const mapReady = loadMap().then(url => (mapUrl = url)).catch(e => { mapUrl = null; return e; });
+
+  function setSquare(x0, y0, x1, y1) {
+    const dx = x1 - x0, dy = y1 - y0;
+    const size = Math.max(Math.abs(dx), Math.abs(dy));
+    const left = dx < 0 ? x0 - size : x0;
+    const top  = dy < 0 ? y0 - size : y0;
+    Object.assign(square.style, {
+      left: left + "px", top: top + "px",
+      width: size + "px", height: size + "px"
+    });
+    return size;
+  }
+
+  function clearAll() {
+    square.style.display = "none";
+    square.classList.remove("done");
+    map.classList.remove("visible");
+    resetBtn.style.display = "none";
+    errorBox.style.display = "none";
+    hint.classList.remove("hidden");
+  }
+
+  stage.addEventListener("pointerdown", e => {
+    if (e.button !== undefined && e.button !== 0) return;
+    clearAll();
+    drawing = true;
+    startX = e.clientX; startY = e.clientY;
+    stage.setPointerCapture(e.pointerId);
+    hint.classList.add("hidden");
+    square.style.transition = "none";
+    square.classList.remove("done");
+    square.style.display = "block";
+    setSquare(startX, startY, startX, startY);
+    // force reflow, then restore the transition for the 80% fade
+    void square.offsetWidth;
+    square.style.transition = "";
+  });
+
+  stage.addEventListener("pointermove", e => {
+    if (!drawing) return;
+    setSquare(startX, startY, e.clientX, e.clientY);
+  });
+
+  async function finish(e) {
+    if (!drawing) return;
+    drawing = false;
+    const size = setSquare(startX, startY, e.clientX, e.clientY);
+
+    if (size < MIN_SIZE) { clearAll(); return; }
+
+    await mapReady;
+    if (!mapUrl) {
+      errorBox.textContent = "Couldn't load the world map image. Add a world-map.jpg next to index.html.";
+      errorBox.style.display = "block";
+    } else {
+      map.style.backgroundImage = `url("${mapUrl}")`;
+      map.classList.add("visible");
+    }
+    square.classList.add("done"); // 80% opacity
+    resetBtn.style.display = "block";
+  }
+
+  stage.addEventListener("pointerup", finish);
+  stage.addEventListener("pointercancel", () => { drawing = false; clearAll(); });
+
+  resetBtn.addEventListener("click", clearAll);
+  window.addEventListener("keydown", e => { if (e.key === "Escape") clearAll(); });
+})();
+</script>
+</body>
+</html>
