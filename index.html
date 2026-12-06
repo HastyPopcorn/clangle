@@ -13,7 +13,7 @@
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   }
 
-  /* The world map photo, hidden until a square has been drawn */
+  /* The world map photo, hidden until the first square has been drawn */
   #map {
     position: fixed;
     inset: 0;
@@ -26,19 +26,32 @@
   }
   #map.visible { opacity: 1; }
 
-  /* The square the user draws */
-  #square {
+  /* Invisible layer that catches the drawing gestures */
+  #stage { position: fixed; inset: 0; touch-action: none; cursor: crosshair; z-index: 1; }
+
+  /* Every square the user draws (they persist) */
+  .square {
     position: fixed;
-    display: none;
     box-sizing: border-box;
-    background: #1d3557;
-    border: 2px solid #0b1b33;
+    border: 2px solid rgba(0, 0, 0, 0.35);
     opacity: 1;
     transition: opacity 0.8s ease;
     z-index: 1;
     pointer-events: none;
   }
-  #square.done { opacity: 0.8; }
+  .square.done { opacity: 0.8; }
+
+  /* Horse shown inside a square (35% of the time) */
+  .horse {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-size: cover;
+    background-position: center;
+    line-height: 1;
+  }
 
   #hint {
     position: fixed;
@@ -58,6 +71,23 @@
   }
   #hint.hidden { opacity: 0; }
 
+  #score {
+    position: fixed;
+    top: 14px;
+    left: 14px;
+    z-index: 3;
+    padding: 8px 14px;
+    font-size: 1rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: #fff;
+    background: rgba(0, 0, 0, 0.55);
+    border-radius: 999px;
+    backdrop-filter: blur(4px);
+    pointer-events: none;
+    user-select: none;
+  }
+
   #reset {
     position: fixed;
     top: 14px;
@@ -76,9 +106,52 @@
   }
   #reset:hover { background: rgba(0, 0, 0, 0.75); }
 
+  /* Big share button */
+  #share {
+    position: fixed;
+    bottom: 28px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 6;
+    padding: 18px 42px;
+    font: inherit;
+    font-size: 1.5rem;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    color: #fff;
+    background: linear-gradient(135deg, #ff4d8d, #ff9a3c);
+    border: 3px solid #fff;
+    border-radius: 999px;
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+    cursor: pointer;
+    white-space: nowrap;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+  }
+  #share:hover { transform: translateX(-50%) scale(1.06); box-shadow: 0 12px 34px rgba(0, 0, 0, 0.45); }
+  #share:active { transform: translateX(-50%) scale(0.97); }
+
+  #toast {
+    position: fixed;
+    bottom: 120px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 7;
+    padding: 10px 18px;
+    font-size: 1rem;
+    font-weight: 600;
+    color: #fff;
+    background: rgba(0, 0, 0, 0.8);
+    border-radius: 12px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s ease;
+    text-align: center;
+  }
+  #toast.show { opacity: 1; }
+
   #error {
     position: fixed;
-    bottom: 14px;
+    top: 60px;
     left: 50%;
     transform: translateX(-50%);
     z-index: 3;
@@ -88,36 +161,7 @@
     color: #7a1f1f;
     background: #fde8e8;
     border-radius: 8px;
-  }
-
-  /* Horse shown inside the square (35% of the time) */
-  #horse {
-    position: absolute;
-    inset: 0;
-    display: none;
-    align-items: center;
-    justify-content: center;
-    background-size: cover;
-    background-position: center;
-    line-height: 1;
-  }
-
-  /* Score */
-  #score {
-    position: fixed;
-    top: 14px;
-    left: 14px;
-    z-index: 3;
-    padding: 8px 14px;
-    font-size: 1rem;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-    color: #fff;
-    background: rgba(0, 0, 0, 0.55);
-    border-radius: 999px;
-    backdrop-filter: blur(4px);
-    pointer-events: none;
-    user-select: none;
+    text-align: center;
   }
 
   /* Floating +10 / -10 popup */
@@ -140,18 +184,28 @@
     100% { opacity: 0; transform: translate(-50%, -160%) scale(1); }
   }
 
-  body.drawing { cursor: crosshair; }
-  #stage { position: fixed; inset: 0; touch-action: none; cursor: crosshair; z-index: 1; }
+  /* Swimming fish */
+  .fish {
+    position: fixed;
+    left: 0;
+    z-index: 5;
+    font-size: 3.2rem;
+    line-height: 1;
+    pointer-events: none;
+    user-select: none;
+    will-change: transform;
+  }
 </style>
 </head>
 <body>
   <div id="map"></div>
   <div id="stage"></div>
-  <div id="square"><div id="horse"></div></div>
   <div id="score">Score: 0</div>
   <div id="hint">Click and drag anywhere to draw a square</div>
-  <button id="reset" type="button">Clear</button>
+  <button id="reset" type="button">Clear squares</button>
   <div id="error"></div>
+  <div id="toast"></div>
+  <button id="share" type="button">📤 Share my score 🎉</button>
 
 <script>
 (() => {
@@ -170,24 +224,30 @@
     "https://commons.wikimedia.org/wiki/Special:FilePath/Nokota_Horses_cropped.jpg?width=800"
   ];
 
-  const MIN_SIZE = 20;        // ignore accidental tiny drags (px)
-  const POINTS = 10;          // points won or lost per square
-  const WIN_CHANCE = 0.5;     // 50% +10, otherwise -10
-  const HORSE_CHANCE = 0.35;  // 35% chance of a horse
+  const MIN_SIZE = 20;          // ignore accidental tiny drags (px)
+  const POINTS = 10;            // points won or lost per square
+  const WIN_CHANCE = 0.5;       // 50% +10, otherwise -10
+  const HORSE_CHANCE = 0.35;    // 35% chance of a horse
+  const FISH_EVERY_MS = 10000;  // a fish appears every 10 seconds
+  const FISH_SWIM_MS = 7000;    // how long a fish takes to cross the screen
 
   const stage = document.getElementById("stage");
-  const square = document.getElementById("square");
   const map = document.getElementById("map");
   const hint = document.getElementById("hint");
   const resetBtn = document.getElementById("reset");
   const errorBox = document.getElementById("error");
-
-  const horse = document.getElementById("horse");
   const scoreEl = document.getElementById("score");
+  const shareBtn = document.getElementById("share");
+  const toast = document.getElementById("toast");
 
-  let startX = 0, startY = 0, drawing = false, mapUrl = null, horseUrl = null, score = 0;
+  // ---- state ----
+  let startX = 0, startY = 0, drawing = false, current = null;
+  let mapUrl = null, horseUrl = null;
+  let squares = [];                       // persisted squares (DOM elements)
+  const startTime = Date.now();
+  const stats = { score: 0, peak: 0, drawn: 0, wins: 0, losses: 0, horses: 0, fish: 0, history: [] };
 
-  // Find the first image source that actually loads, so the reveal is instant.
+  // ---- image preloading ----
   function loadFirst(sources, i = 0) {
     return new Promise((resolve, reject) => {
       if (i >= sources.length) return reject(new Error("No image could be loaded."));
@@ -197,14 +257,31 @@
       img.src = sources[i];
     });
   }
-
-  // Start preloading straight away
   const mapReady = loadFirst(MAP_SOURCES).then(url => (mapUrl = url)).catch(() => { mapUrl = null; });
   loadFirst(HORSE_SOURCES).then(url => (horseUrl = url)).catch(() => { horseUrl = null; });
 
+  // ---- helpers ----
+  function randomColor() {
+    const hue = Math.floor(Math.random() * 360);
+    return `hsl(${hue}, 75%, 50%)`;
+  }
+
+  function setSquare(el, x0, y0, x1, y1) {
+    const dx = x1 - x0, dy = y1 - y0;
+    const size = Math.max(Math.abs(dx), Math.abs(dy));
+    const left = dx < 0 ? x0 - size : x0;
+    const top  = dy < 0 ? y0 - size : y0;
+    Object.assign(el.style, {
+      left: left + "px", top: top + "px",
+      width: size + "px", height: size + "px"
+    });
+    return size;
+  }
+
   function updateScore(delta) {
-    score += delta;
-    scoreEl.textContent = "Score: " + score;
+    stats.score += delta;
+    if (stats.score > stats.peak) stats.peak = stats.score;
+    scoreEl.textContent = "Score: " + stats.score;
   }
 
   function popDelta(delta, x, y) {
@@ -217,96 +294,225 @@
     document.body.appendChild(el);
   }
 
-  function showHorse(size) {
+  function addHorse(sq, size) {
+    const horse = document.createElement("div");
+    horse.className = "horse";
     if (horseUrl) {
       horse.style.backgroundImage = `url("${horseUrl}")`;
-      horse.textContent = "";
     } else {
-      horse.style.backgroundImage = "none";
       horse.style.fontSize = Math.round(size * 0.6) + "px";
       horse.textContent = "🐴";
     }
-    horse.style.display = "flex";
-  }
-
-  function setSquare(x0, y0, x1, y1) {
-    const dx = x1 - x0, dy = y1 - y0;
-    const size = Math.max(Math.abs(dx), Math.abs(dy));
-    const left = dx < 0 ? x0 - size : x0;
-    const top  = dy < 0 ? y0 - size : y0;
-    Object.assign(square.style, {
-      left: left + "px", top: top + "px",
-      width: size + "px", height: size + "px"
-    });
-    return size;
+    sq.appendChild(horse);
   }
 
   function clearAll() {
-    square.style.display = "none";
-    square.classList.remove("done");
-    horse.style.display = "none";
-    horse.style.backgroundImage = "none";
-    horse.textContent = "";
+    squares.forEach(s => s.remove());
+    squares = [];
     map.classList.remove("visible");
     resetBtn.style.display = "none";
     errorBox.style.display = "none";
     hint.classList.remove("hidden");
   }
 
+  function showToast(msg) {
+    toast.textContent = msg;
+    toast.classList.add("show");
+    clearTimeout(showToast.t);
+    showToast.t = setTimeout(() => toast.classList.remove("show"), 2600);
+  }
+
+  // ---- drawing ----
   stage.addEventListener("pointerdown", e => {
     if (e.button !== undefined && e.button !== 0) return;
-    clearAll();
     drawing = true;
     startX = e.clientX; startY = e.clientY;
     stage.setPointerCapture(e.pointerId);
     hint.classList.add("hidden");
-    square.style.transition = "none";
-    square.classList.remove("done");
-    square.style.display = "block";
-    setSquare(startX, startY, startX, startY);
-    // force reflow, then restore the transition for the 80% fade
-    void square.offsetWidth;
-    square.style.transition = "";
+
+    current = document.createElement("div");
+    current.className = "square";
+    current.style.background = randomColor();
+    document.body.appendChild(current);
+    setSquare(current, startX, startY, startX, startY);
   });
 
   stage.addEventListener("pointermove", e => {
-    if (!drawing) return;
-    setSquare(startX, startY, e.clientX, e.clientY);
+    if (!drawing || !current) return;
+    setSquare(current, startX, startY, e.clientX, e.clientY);
   });
 
-  async function finish(e) {
-    if (!drawing) return;
+  function finish(e) {
+    if (!drawing || !current) return;
     drawing = false;
-    const size = setSquare(startX, startY, e.clientX, e.clientY);
+    const sq = current;
+    current = null;
+    const size = setSquare(sq, startX, startY, e.clientX, e.clientY);
 
-    if (size < MIN_SIZE) { clearAll(); return; }
-
-    await mapReady;
-    if (!mapUrl) {
-      errorBox.textContent = "Couldn't load the world map image. Add a world-map.jpg next to index.html.";
-      errorBox.style.display = "block";
-    } else {
-      map.style.backgroundImage = `url("${mapUrl}")`;
-      map.classList.add("visible");
+    if (size < MIN_SIZE) {
+      sq.remove();
+      if (squares.length === 0) hint.classList.remove("hidden");
+      return;
     }
-    square.classList.add("done"); // 80% opacity
+
+    // Keep the square on screen and fade it to 80% opacity
+    squares.push(sq);
+    sq.classList.add("done");
     resetBtn.style.display = "block";
 
+    // Reveal the world map behind the squares
+    mapReady.then(() => {
+      if (squares.length === 0) return; // cleared in the meantime
+      if (!mapUrl) {
+        errorBox.textContent = "Couldn't load the world map image. Add a world-map.jpg next to index.html.";
+        errorBox.style.display = "block";
+      } else {
+        map.style.backgroundImage = `url("${mapUrl}")`;
+        map.classList.add("visible");
+      }
+    });
+
     // 50/50: gain or lose points
-    const delta = Math.random() < WIN_CHANCE ? POINTS : -POINTS;
+    const won = Math.random() < WIN_CHANCE;
+    const delta = won ? POINTS : -POINTS;
+    stats.drawn++;
+    if (won) stats.wins++; else stats.losses++;
     updateScore(delta);
-    const r = square.getBoundingClientRect();
+    const r = sq.getBoundingClientRect();
     popDelta(delta, r.left + r.width / 2, r.top + r.height / 2);
 
     // Independent 35% chance of a horse
-    if (Math.random() < HORSE_CHANCE) showHorse(size);
+    let horse = false;
+    if (Math.random() < HORSE_CHANCE) {
+      horse = true;
+      stats.horses++;
+      addHorse(sq, size);
+    }
+
+    stats.history.push((won ? "🟩" : "🟥") + (horse ? "🐴" : ""));
   }
 
   stage.addEventListener("pointerup", finish);
-  stage.addEventListener("pointercancel", () => { drawing = false; clearAll(); });
+  stage.addEventListener("pointercancel", () => {
+    drawing = false;
+    if (current) { current.remove(); current = null; }
+    if (squares.length === 0) hint.classList.remove("hidden");
+  });
+
+  // Esc cancels a drag in progress (it never wipes your finished squares)
+  window.addEventListener("keydown", e => {
+    if (e.key === "Escape" && drawing && current) {
+      drawing = false;
+      current.remove();
+      current = null;
+      if (squares.length === 0) hint.classList.remove("hidden");
+    }
+  });
 
   resetBtn.addEventListener("click", clearAll);
-  window.addEventListener("keydown", e => { if (e.key === "Escape") clearAll(); });
+
+  // ---- fish every 10 seconds ----
+  function spawnFish() {
+    const w = window.innerWidth, h = window.innerHeight;
+    const fish = document.createElement("div");
+    fish.className = "fish";
+    fish.textContent = "🐟";
+
+    const fromLeft = Math.random() < 0.5;
+    const baseY = 70 + Math.random() * Math.max(40, h - 240);
+    fish.style.top = baseY + "px";
+
+    const x0 = fromLeft ? -90 : w + 90;
+    const x1 = fromLeft ? w + 90 : -90;
+    const flip = fromLeft ? -1 : 1; // the fish emoji faces left by default
+    const frames = [0, 0.25, 0.5, 0.75, 1].map((t, i) => {
+      const x = x0 + (x1 - x0) * t;
+      const y = i % 2 === 0 ? -22 : 22; // wiggle as it swims
+      return { transform: `translate(${x}px, ${y}px) scaleX(${flip})` };
+    });
+
+    document.body.appendChild(fish);
+    const anim = fish.animate(frames, { duration: FISH_SWIM_MS, easing: "linear" });
+    anim.onfinish = () => fish.remove();
+    stats.fish++;
+  }
+  setInterval(spawnFish, FISH_EVERY_MS);
+
+  // ---- share ----
+  function formatTime(ms) {
+    const total = Math.floor(ms / 1000);
+    const m = Math.floor(total / 60), s = total % 60;
+    return m > 0 ? `${m}m ${s}s` : `${s}s`;
+  }
+
+  function mood(score) {
+    if (score >= 100) return "👑🔥 LEGEND!! 🔥👑";
+    if (score >= 50)  return "🤩🔥 On fire!";
+    if (score > 0)    return "😎👍 Nice one!";
+    if (score === 0)  return "😐🤷 Perfectly balanced";
+    if (score > -50)  return "😬📉 Ouch...";
+    return "💀🪦 Absolutely cursed";
+  }
+
+  function buildShareText() {
+    const s = stats;
+    const lines = [
+      "🌍🟦✨ SQUARES ON THE WORLD ✨🟦🌍",
+      "━━━━━━━━━━━━━━━━━━━━",
+      `🏆 Score: ${s.score}  ${mood(s.score)}`,
+      `📈 Peak score: ${s.peak} 🚀`,
+      `🟦 Squares drawn: ${s.drawn} ✏️🎨`,
+      `✅ Wins (+${POINTS}): ${s.wins} 🎉🥳`,
+      `❌ Losses (−${POINTS}): ${s.losses} 😭💔`,
+      `🐴 Horses spotted: ${s.horses} 🏇🌾`,
+      `🐟 Fish seen: ${s.fish} 🎣🌊`,
+      `⏱️ Time played: ${formatTime(Date.now() - startTime)} ⌛`
+    ];
+
+    if (s.history.length) {
+      const recent = s.history.slice(-30);
+      lines.push("", "🗺️ My squares (🟩 win · 🟥 loss · 🐴 horse):");
+      for (let i = 0; i < recent.length; i += 10) {
+        lines.push(recent.slice(i, i + 10).join(""));
+      }
+    }
+
+    lines.push("");
+    if (/^https?:/.test(location.protocol)) {
+      lines.push(`🎲 Can you beat me? 👉 ${location.origin}${location.pathname}`);
+    } else {
+      lines.push("🎲 Can you beat me? 👀");
+    }
+    lines.push("🌎🌍🌏🗺️🧭🐟🐴🟦");
+    return lines.join("\n");
+  }
+
+  async function copyText(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch (_) {
+      // Fallback for older browsers / non-secure contexts
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand("copy");
+        ta.remove();
+        return ok;
+      } catch (__) {
+        return false;
+      }
+    }
+  }
+
+  shareBtn.addEventListener("click", async () => {
+    const ok = await copyText(buildShareText());
+    showToast(ok ? "📋 Copied to clipboard! Go paste it! 🎉🥳" : "😢 Couldn't copy — try a different browser");
+  });
 })();
 </script>
 </body>
