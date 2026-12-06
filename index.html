@@ -308,10 +308,20 @@
     "https://commons.wikimedia.org/wiki/Special:FilePath/Nokota_Horses_cropped.jpg?width=800"
   ];
 
+  // The special picture. Save the image as "special.jpg" next to index.html.
+  // Discord links are signed and expire, so the Discord URL below is only a
+  // fallback and will stop working once its signature runs out.
+  const SPECIAL_SOURCES = [
+    "special.jpg",
+    "https://cdn.discordapp.com/attachments/1187468570104451274/1400261014934655256/image0.jpg?ex=6b169a71&is=6b1548f1&hm=cebfd2f14b9fa90176c46bdca92321bf0c4eeafbd337c709c33551702df81d42&"
+  ];
+
   const MIN_SIZE = 20;          // ignore accidental tiny drags (px)
   const POINTS = 10;            // points won or lost per square
   const WIN_CHANCE = 0.5;       // 50% +10, otherwise -10
-  const HORSE_CHANCE = 0.35;    // 35% chance of a horse
+  const HORSE_CHANCE = 0.35;    // 35% chance a square gets a picture
+  const SPECIAL_SHARE = 0.2;    // 1 in 5 of those pictures is the special one...
+  const SPECIAL_BONUS = 350;    // ...and it gives +350 points
   const FISH_EVERY_MS = 10000;  // a fish appears every 10 seconds
   const FISH_MIN_PX = 32;       // fish come in random sizes...
   const FISH_MAX_PX = 112;      // ...between these two
@@ -339,13 +349,13 @@
 
   // ---- state ----
   let startX = 0, startY = 0, drawing = false, current = null;
-  let mapUrl = null, horseUrl = null;
+  let mapUrl = null, horseUrl = null, specialUrl = null;
   let squares = [];                       // persisted squares (DOM elements)
   const startTime = Date.now();
   const stats = {
     score: 0, peak: 0, drawn: 0, wins: 0, losses: 0, horses: 0,
     fish: 0, fishCaught: 0, squaresLost: 0, sharksScared: 0,
-    gnomes: 0, gnomePoints: 0, history: []
+    gnomes: 0, gnomePoints: 0, special: 0, history: []
   };
 
   // ---- image preloading ----
@@ -360,6 +370,7 @@
   }
   const mapReady = loadFirst(MAP_SOURCES).then(url => (mapUrl = url)).catch(() => { mapUrl = null; });
   loadFirst(HORSE_SOURCES).then(url => (horseUrl = url)).catch(() => { horseUrl = null; });
+  loadFirst(SPECIAL_SOURCES).then(url => (specialUrl = url)).catch(() => { specialUrl = null; });
 
   // ---- helpers ----
   function randomColor() {
@@ -409,6 +420,13 @@
       horse.textContent = "🐴";
     }
     sq.appendChild(horse);
+  }
+
+  function addSpecial(sq, url) {
+    const pic = document.createElement("div");
+    pic.className = "horse"; // same fill-the-square styling as the horse
+    pic.style.backgroundImage = `url("${url}")`;
+    sq.appendChild(pic);
   }
 
   function clearAll() {
@@ -486,15 +504,24 @@
     const r = sq.getBoundingClientRect();
     popDelta(delta, r.left + r.width / 2, r.top + r.height / 2);
 
-    // Independent 35% chance of a horse
-    let horse = false;
+    // Independent 35% chance the square gets a picture. 1 in 5 of those
+    // pictures is the special image (+350); the rest are horses.
+    let tag = "";
     if (Math.random() < HORSE_CHANCE) {
-      horse = true;
-      stats.horses++;
-      addHorse(sq, size);
+      if (specialUrl && Math.random() < SPECIAL_SHARE) {
+        tag = "⭐";
+        stats.special++;
+        addSpecial(sq, specialUrl);
+        updateScore(SPECIAL_BONUS);
+        popText(`🌟 +${SPECIAL_BONUS}`, "plus big", r.left + r.width / 2, r.top + r.height / 2 - 60);
+      } else {
+        tag = "🐴";
+        stats.horses++;
+        addHorse(sq, size);
+      }
     }
 
-    stats.history.push((won ? "🟩" : "🟥") + (horse ? "🐴" : ""));
+    stats.history.push((won ? "🟩" : "🟥") + tag);
   }
 
   stage.addEventListener("pointerup", finish);
@@ -747,6 +774,7 @@
       `✅ Wins (+${POINTS}): ${s.wins} 🎉🥳`,
       `❌ Losses (−${POINTS}): ${s.losses} 😭💔`,
       `🐴 Horses spotted: ${s.horses} 🏇🌾`,
+      `🌟 Special pictures: ${s.special} (+${SPECIAL_BONUS} each!) 🤩💎`,
       `🐟 Fish seen: ${s.fish} 🌊👀`,
       `🎣 Fish caught in boxes: ${s.fishCaught} (+${FISH_BONUS} each!) 💰🤑`,
       `🦈 Squares eaten by sharks: ${s.squaresLost} 😱🍽️`,
@@ -757,7 +785,7 @@
 
     if (s.history.length) {
       const recent = s.history.slice(-30);
-      lines.push("", "🗺️ My squares (🟩 win · 🟥 loss · 🐴 horse · 🦈 chomped):");
+      lines.push("", "🗺️ My squares (🟩 win · 🟥 loss · 🐴 horse · ⭐ special · 🦈 chomped):");
       for (let i = 0; i < recent.length; i += 10) {
         lines.push(recent.slice(i, i + 10).join(""));
       }
