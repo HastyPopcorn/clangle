@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CLANGY WHAMMTY</title>
+<title>Square on the World</title>
 <style>
   html, body {
     margin: 0;
@@ -40,7 +40,7 @@
     z-index: 1;
     pointer-events: none;
   }
-  .square.done { opacity: 0.8; }
+  .square.done { opacity: 0.9; }
 
   /* Horse shown inside a square (35% of the time) */
   .horse {
@@ -344,6 +344,12 @@
   const HORSE_CHANCE = 0.35;    // 35% chance a square gets a picture
   const SPECIAL_SHARE = 0.2;    // 1 in 5 of those pictures is the special one...
   const SPECIAL_BONUS = 350;    // ...and it gives +350 points
+
+  // Squares don't last: 90% opacity for the first 10 seconds, then they fade
+  // from 90% to 0% over the final 5 seconds and disappear (15 seconds total).
+  const SQUARE_LIFETIME_MS = 15000;
+  const SQUARE_FADE_MS = 5000;
+  const SQUARE_OPACITY = 0.9;
   const FISH_EVERY_MS = 10000;  // a fish appears every 10 seconds
   const FISH_MIN_PX = 32;       // fish come in random sizes...
   const FISH_MAX_PX = 112;      // ...between these two
@@ -647,8 +653,27 @@
     sq.appendChild(pic);
   }
 
+  // Give a finished square its 15-second lifespan: solid, then a fade, then gone
+  function startLifetime(sq) {
+    const solid = (SQUARE_LIFETIME_MS - SQUARE_FADE_MS) / SQUARE_LIFETIME_MS;
+    sq._life = sq.animate(
+      [{ opacity: SQUARE_OPACITY, offset: 0 },
+       { opacity: SQUARE_OPACITY, offset: solid },
+       { opacity: 0, offset: 1 }],
+      { duration: SQUARE_LIFETIME_MS, easing: "linear", fill: "forwards" }
+    );
+    sq._life.onfinish = () => expireSquare(sq);
+  }
+
+  function expireSquare(sq) {
+    const i = squares.indexOf(sq);
+    if (i !== -1) squares.splice(i, 1);
+    sq.remove();
+    if (squares.length === 0 && !current) clearAll(); // nothing left: back to a blank page
+  }
+
   function clearAll() {
-    squares.forEach(s => s.remove());
+    squares.forEach(s => { if (s._life) s._life.cancel(); s.remove(); });
     squares = [];
     map.classList.remove("visible");
     resetBtn.style.display = "none";
@@ -701,6 +726,7 @@
     // Keep the square on screen and fade it to 80% opacity
     squares.push(sq);
     sq.classList.add("done");
+    startLifetime(sq);
     resetBtn.style.display = "block";
 
     // Reveal the world map behind the squares
@@ -928,8 +954,11 @@
     sfx.chomp();
     popText(`🦈 CHOMP! −${SHARK_PENALTY}`, "danger", r.left + r.width / 2, r.top + r.height / 2);
 
+    // carry on from however faded the square already is, and stop its lifespan timer
+    const cur = parseFloat(getComputedStyle(sq).opacity) || SQUARE_OPACITY;
+    if (sq._life) sq._life.cancel();
     const gone = sq.animate(
-      [{ opacity: 0.8, transform: "scale(1) rotate(0deg)" },
+      [{ opacity: cur, transform: "scale(1) rotate(0deg)" },
        { opacity: 0, transform: "scale(0.4) rotate(18deg)" }],
       { duration: 350, fill: "forwards" }
     );
@@ -1081,31 +1110,31 @@
   }
 
   function mood(score) {
-    if (score >= 100) return "👑🔥 AWESOME SCORE!!!!!!!!!!! 🔥👑";
-    if (score >= 50)  return "DECENT!";
-    if (score > 0)    return "solid stuff i supose";
-    if (score === 0)  return "MID";
-    if (score > -50)  return "terrible content";
-    return "sad sad sad...............";
+    if (score >= 100) return "👑🔥 LEGEND!! 🔥👑";
+    if (score >= 50)  return "🤩🔥 On fire!";
+    if (score > 0)    return "😎👍 Nice one!";
+    if (score === 0)  return "😐🤷 Perfectly balanced";
+    if (score > -50)  return "😬📉 Ouch...";
+    return "💀🪦 Absolutely cursed";
   }
 
   function buildShareText() {
     const s = stats;
     const lines = [
-      "🌍🟦✨ CLANGY WHAMMTY ✨🟦🌍",
+      "🌍🟦✨ SQUARES ON THE WORLD ✨🟦🌍",
       "━━━━━━━━━━━━━━━━━━━━",
       `🏆 Score: ${s.score}  ${mood(s.score)}`,
       `📈 Peak score: ${s.peak} 🚀`,
       `🟦 Squares drawn: ${s.drawn} ✏️🎨`,
-      `✅ Wins WOOOOO (+${POINTS}): ${s.wins} 🎉🥳`,
+      `✅ Wins (+${POINTS}): ${s.wins} 🎉🥳`,
       `❌ Losses (−${POINTS}): ${s.losses} 😭💔`,
-      `🐴 Horses spotted: ${s.horses} honse honse honse🏇🌾`,
-      `🌟 PERRY WADE ULTRA SPECIAL BOOGALOO: ${s.special} (+${SPECIAL_BONUS} each!) 🪑🪑🪑🪑🪑🪑`,
+      `🐴 Horses spotted: ${s.horses} 🏇🌾`,
+      `🌟 Special pictures: ${s.special} (+${SPECIAL_BONUS} each!) 🤩💎`,
       `🐟 Fish seen: ${s.fish} 🌊👀`,
       `🎣 Fish caught in boxes: ${s.fishCaught} (+${FISH_BONUS} each!) 💰🤑`,
-      `🦈 Squares eaten by sharksAHHH SCARY SHARKS: ${s.squaresLost} 😱🍽️`,
+      `🦈 Squares eaten by sharks: ${s.squaresLost} 😱🍽️`,
       `😤 Sharks scared off: ${s.sharksScared} 💪🛡️`,
-      `🧙 Gnome visitsAHHHHH SCARY GNOMES : ${s.gnomes} 🍄 (net ${s.gnomePoints >= 0 ? "+" : "−"}${Math.abs(s.gnomePoints)} pts) 🎰🎲`,
+      `🧙 Gnome visits: ${s.gnomes} 🍄 (net ${s.gnomePoints >= 0 ? "+" : "−"}${Math.abs(s.gnomePoints)} pts) 🎰🎲`,
       `🖱️ Spam clicks punished: ${s.spamHits} (−${s.spamLost} pts) 🚫😤`,
       ...(gainMultiplier(s.score) < 1
         ? [`📉 Gains now ×${gainMultiplier(s.score).toFixed(2)} (past ${SOFT_CAP.toLocaleString()}!) 🧗🏔️`]
@@ -1145,7 +1174,7 @@
         document.body.appendChild(ta);
         ta.select();
         const ok = document.execCommand("copy");
-        ta.remove(); 
+        ta.remove();
         return ok;
       } catch (__) {
         return false;
