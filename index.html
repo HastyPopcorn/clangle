@@ -319,7 +319,7 @@
   const MIN_SIZE = 20;          // ignore accidental tiny drags (px)
   const POINTS = 10;            // points won or lost per square
   const WIN_CHANCE = 0.5;       // 50% +10, otherwise -10
-  const HORSE_CHANCE = 0.35;    // 35% chance a square gets a picture
+  const HORSE_CHANCE = 0.75;    // 75% chance a square gets a picture
   const SPECIAL_SHARE = 0.2;    // 1 in 5 of those pictures is the special one...
   const SPECIAL_BONUS = 350;    // ...and it gives +350 points
   const FISH_EVERY_MS = 10000;  // a fish appears every 10 seconds
@@ -755,12 +755,12 @@
   }
 
   function mood(score) {
-    if (score >= 100) return "👑🔥 LEGEND!! 🔥👑";
+    if (score >= 100) return "👑🔥 yayayayayayayay!! 🔥👑";
     if (score >= 50)  return "🤩🔥 On fire!";
-    if (score > 0)    return "😎👍 Nice one!";
-    if (score === 0)  return "😐🤷 Perfectly balanced";
+    if (score > 0)    return "😎👍 Nice one! cooool";
+    if (score === 0)  return "😐🤷 not very good";
     if (score > -50)  return "😬📉 Ouch...";
-    return "💀🪦 Absolutely cursed";
+    return "💀🪦 OH NOrsed";
   }
 
   function buildShareText() {
@@ -774,7 +774,7 @@
       `✅ Wins (+${POINTS}): ${s.wins} 🎉🥳`,
       `❌ Losses (−${POINTS}): ${s.losses} 😭💔`,
       `🐴 Horses spotted: ${s.horses} 🏇🌾`,
-      `🌟 Special pictures: ${s.special} (+${SPECIAL_BONUS} each!) 🤩💎`,
+      `🌟 PERRY WADE ULTRA BOOGALOO EXTREME: ${s.special} (+${SPECIAL_BONUS} each!) 🤩💎`,
       `🐟 Fish seen: ${s.fish} 🌊👀`,
       `🎣 Fish caught in boxes: ${s.fishCaught} (+${FISH_BONUS} each!) 💰🤑`,
       `🦈 Squares eaten by sharks: ${s.squaresLost} 😱🍽️`,
