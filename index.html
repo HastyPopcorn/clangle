@@ -90,6 +90,56 @@
     border-radius: 8px;
   }
 
+  /* Horse shown inside the square (35% of the time) */
+  #horse {
+    position: absolute;
+    inset: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background-size: cover;
+    background-position: center;
+    line-height: 1;
+  }
+
+  /* Score */
+  #score {
+    position: fixed;
+    top: 14px;
+    left: 14px;
+    z-index: 3;
+    padding: 8px 14px;
+    font-size: 1rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: #fff;
+    background: rgba(0, 0, 0, 0.55);
+    border-radius: 999px;
+    backdrop-filter: blur(4px);
+    pointer-events: none;
+    user-select: none;
+  }
+
+  /* Floating +10 / -10 popup */
+  .delta {
+    position: fixed;
+    z-index: 4;
+    transform: translate(-50%, -50%);
+    font-size: 2.4rem;
+    font-weight: 800;
+    pointer-events: none;
+    user-select: none;
+    text-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+    animation: float 1.4s ease-out forwards;
+  }
+  .delta.plus { color: #5dff8a; }
+  .delta.minus { color: #ff6b6b; }
+  @keyframes float {
+    0%   { opacity: 0; transform: translate(-50%, -30%) scale(0.8); }
+    15%  { opacity: 1; transform: translate(-50%, -50%) scale(1.1); }
+    100% { opacity: 0; transform: translate(-50%, -160%) scale(1); }
+  }
+
   body.drawing { cursor: crosshair; }
   #stage { position: fixed; inset: 0; touch-action: none; cursor: crosshair; z-index: 1; }
 </style>
@@ -97,7 +147,8 @@
 <body>
   <div id="map"></div>
   <div id="stage"></div>
-  <div id="square"></div>
+  <div id="square"><div id="horse"></div></div>
+  <div id="score">Score: 0</div>
   <div id="hint">Click and drag anywhere to draw a square</div>
   <button id="reset" type="button">Clear</button>
   <div id="error"></div>
@@ -112,7 +163,17 @@
     "https://commons.wikimedia.org/wiki/Special:FilePath/Whole_world_-_land_and_oceans.jpg"
   ];
 
-  const MIN_SIZE = 20; // ignore accidental tiny drags (px)
+  // Horse photo sources, tried in order (falls back to a horse emoji if none load).
+  // Drop your own "horse.jpg" next to index.html to use it instead.
+  const HORSE_SOURCES = [
+    "horse.jpg",
+    "https://commons.wikimedia.org/wiki/Special:FilePath/Nokota_Horses_cropped.jpg?width=800"
+  ];
+
+  const MIN_SIZE = 20;        // ignore accidental tiny drags (px)
+  const POINTS = 10;          // points won or lost per square
+  const WIN_CHANCE = 0.5;     // 50% +10, otherwise -10
+  const HORSE_CHANCE = 0.35;  // 35% chance of a horse
 
   const stage = document.getElementById("stage");
   const square = document.getElementById("square");
@@ -121,21 +182,52 @@
   const resetBtn = document.getElementById("reset");
   const errorBox = document.getElementById("error");
 
-  let startX = 0, startY = 0, drawing = false, mapUrl = null;
+  const horse = document.getElementById("horse");
+  const scoreEl = document.getElementById("score");
 
-  // Find the first map source that actually loads, so the reveal is instant.
-  function loadMap(i = 0) {
+  let startX = 0, startY = 0, drawing = false, mapUrl = null, horseUrl = null, score = 0;
+
+  // Find the first image source that actually loads, so the reveal is instant.
+  function loadFirst(sources, i = 0) {
     return new Promise((resolve, reject) => {
-      if (i >= MAP_SOURCES.length) return reject(new Error("No map image could be loaded."));
+      if (i >= sources.length) return reject(new Error("No image could be loaded."));
       const img = new Image();
-      img.onload = () => resolve(MAP_SOURCES[i]);
-      img.onerror = () => loadMap(i + 1).then(resolve, reject);
-      img.src = MAP_SOURCES[i];
+      img.onload = () => resolve(sources[i]);
+      img.onerror = () => loadFirst(sources, i + 1).then(resolve, reject);
+      img.src = sources[i];
     });
   }
 
   // Start preloading straight away
-  const mapReady = loadMap().then(url => (mapUrl = url)).catch(e => { mapUrl = null; return e; });
+  const mapReady = loadFirst(MAP_SOURCES).then(url => (mapUrl = url)).catch(() => { mapUrl = null; });
+  loadFirst(HORSE_SOURCES).then(url => (horseUrl = url)).catch(() => { horseUrl = null; });
+
+  function updateScore(delta) {
+    score += delta;
+    scoreEl.textContent = "Score: " + score;
+  }
+
+  function popDelta(delta, x, y) {
+    const el = document.createElement("div");
+    el.className = "delta " + (delta > 0 ? "plus" : "minus");
+    el.textContent = (delta > 0 ? "+" : "−") + Math.abs(delta);
+    el.style.left = x + "px";
+    el.style.top = y + "px";
+    el.addEventListener("animationend", () => el.remove());
+    document.body.appendChild(el);
+  }
+
+  function showHorse(size) {
+    if (horseUrl) {
+      horse.style.backgroundImage = `url("${horseUrl}")`;
+      horse.textContent = "";
+    } else {
+      horse.style.backgroundImage = "none";
+      horse.style.fontSize = Math.round(size * 0.6) + "px";
+      horse.textContent = "🐴";
+    }
+    horse.style.display = "flex";
+  }
 
   function setSquare(x0, y0, x1, y1) {
     const dx = x1 - x0, dy = y1 - y0;
@@ -152,6 +244,9 @@
   function clearAll() {
     square.style.display = "none";
     square.classList.remove("done");
+    horse.style.display = "none";
+    horse.style.backgroundImage = "none";
+    horse.textContent = "";
     map.classList.remove("visible");
     resetBtn.style.display = "none";
     errorBox.style.display = "none";
@@ -196,6 +291,15 @@
     }
     square.classList.add("done"); // 80% opacity
     resetBtn.style.display = "block";
+
+    // 50/50: gain or lose points
+    const delta = Math.random() < WIN_CHANCE ? POINTS : -POINTS;
+    updateScore(delta);
+    const r = square.getBoundingClientRect();
+    popDelta(delta, r.left + r.width / 2, r.top + r.height / 2);
+
+    // Independent 35% chance of a horse
+    if (Math.random() < HORSE_CHANCE) showHorse(size);
   }
 
   stage.addEventListener("pointerup", finish);
