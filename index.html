@@ -20,6 +20,7 @@
     background-size: cover;
     background-position: center;
     background-repeat: no-repeat;
+    will-change: transform, filter;
     opacity: 0;
     transition: opacity 0.8s ease;
     z-index: 0;
@@ -360,6 +361,17 @@
   const GNOME_MAX_POINTS = 1000;  // random between -1000 and +1000
   const GNOME_TEXT = "hello bro...";
 
+  // Anti-spam: pressing more than SPAM_MAX_CLICKS times within SPAM_WINDOW_MS
+  // costs points, and the penalty grows the longer you keep it up.
+  const SPAM_WINDOW_MS = 2000;
+  const SPAM_MAX_CLICKS = 5;      // ~2.5 presses a second is the speed limit
+  const SPAM_PENALTY_STEP = 10;   // 1st spam click -10, 2nd -20, 3rd -30...
+  const SPAM_PENALTY_CAP = 200;
+
+  // Soft cap: past this score, every gain is scaled down logarithmically
+  const SOFT_CAP = 75000;
+  const SOFT_CAP_STEEPNESS = 1;   // higher = gains shrink faster
+
   const stage = document.getElementById("stage");
   const map = document.getElementById("map");
   const hint = document.getElementById("hint");
@@ -377,7 +389,7 @@
   const stats = {
     score: 0, peak: 0, drawn: 0, wins: 0, losses: 0, horses: 0,
     fish: 0, fishCaught: 0, squaresLost: 0, sharksScared: 0,
-    gnomes: 0, gnomePoints: 0, special: 0, history: []
+    gnomes: 0, gnomePoints: 0, special: 0, spamHits: 0, spamLost: 0, history: []
   };
 
   // ---- image preloading ----
@@ -516,6 +528,10 @@
       }
     },
     clear() { noise(0.35, 0.2, 0, 1500, 0.5); },
+    spam() {
+      tone(150, 0.18, { to: 90, type: "square", vol: 0.12 });
+      tone(150, 0.18, { to: 90, type: "square", vol: 0.12, delay: 0.2 });
+    },
     share() {
       tone(880, 0.12, { type: "triangle", vol: 0.2 });
       tone(1174.66, 0.3, { type: "triangle", vol: 0.2, delay: 0.12 });
@@ -549,10 +565,36 @@
     return size;
   }
 
+  // Past SOFT_CAP every gain is multiplied by 1 / (1 + ln(score / SOFT_CAP)):
+  // x1 at 75,000, ~x0.59 at 150,000, ~x0.30 at 750,000, and so on.
+  function gainMultiplier(score) {
+    if (score <= SOFT_CAP) return 1;
+    return 1 / (1 + SOFT_CAP_STEEPNESS * Math.log(score / SOFT_CAP));
+  }
+
+  function renderScore() {
+    const m = gainMultiplier(stats.score);
+    scoreEl.textContent = "Score: " + stats.score.toLocaleString() +
+      (m < 1 ? `  📉 gains ×${m.toFixed(2)}` : "");
+  }
+
+  // Adds points and returns the amount actually applied. Gains are scaled down
+  // once you're past the soft cap; losses always hit in full.
   function updateScore(delta) {
-    stats.score += delta;
+    let applied = delta;
+    if (delta > 0) {
+      let rest = delta, s = stats.score, total = 0;
+      if (s < SOFT_CAP) {              // the part below the cap counts in full
+        const free = Math.min(rest, SOFT_CAP - s);
+        total += free; rest -= free; s += free;
+      }
+      if (rest > 0) total += rest * gainMultiplier(s + rest / 2);
+      applied = Math.max(1, Math.round(total));
+    }
+    stats.score += applied;
     if (stats.score > stats.peak) stats.peak = stats.score;
-    scoreEl.textContent = "Score: " + stats.score;
+    renderScore();
+    return applied;
   }
 
   function popText(text, cls, x, y) {
@@ -567,6 +609,23 @@
 
   function popDelta(delta, x, y) {
     popText((delta > 0 ? "+" : "−") + Math.abs(delta), delta > 0 ? "plus" : "minus", x, y);
+  }
+
+  // ---- anti-spam: too many presses in a short time costs points ----
+  let clickTimes = [], spamStreak = 0;
+  function checkSpam(e) {
+    const now = performance.now();
+    clickTimes = clickTimes.filter(t => now - t < SPAM_WINDOW_MS);
+    clickTimes.push(now);
+    if (clickTimes.length <= SPAM_MAX_CLICKS) { spamStreak = 0; return; }
+
+    spamStreak++;
+    const penalty = Math.min(SPAM_PENALTY_CAP, SPAM_PENALTY_STEP * spamStreak);
+    updateScore(-penalty);
+    stats.spamHits++;
+    stats.spamLost += penalty;
+    popText(`🖱️ SLOW DOWN! −${penalty}`, "danger", e.clientX, e.clientY);
+    sfx.spam();
   }
 
   function addHorse(sq, size) {
@@ -608,6 +667,7 @@
   stage.addEventListener("pointerdown", e => {
     if (e.button !== undefined && e.button !== 0) return;
     ensureAudio();
+    checkSpam(e);
     drawing = true;
     startX = e.clientX; startY = e.clientY;
     stage.setPointerCapture(e.pointerId);
@@ -660,9 +720,9 @@
     const delta = won ? POINTS : -POINTS;
     stats.drawn++;
     if (won) stats.wins++; else stats.losses++;
-    updateScore(delta);
+    const applied = updateScore(delta);
     const r = sq.getBoundingClientRect();
-    popDelta(delta, r.left + r.width / 2, r.top + r.height / 2);
+    popDelta(applied, r.left + r.width / 2, r.top + r.height / 2);
     if (won) sfx.win(); else sfx.lose();
 
     // Independent 35% chance the square gets a picture. 1 in 5 of those
@@ -673,9 +733,9 @@
         tag = "⭐";
         stats.special++;
         addSpecial(sq, specialUrl);
-        updateScore(SPECIAL_BONUS);
+        const bonus = updateScore(SPECIAL_BONUS);
         setTimeout(() => sfx.special(), 400);
-        popText(`🌟 +${SPECIAL_BONUS}`, "plus big", r.left + r.width / 2, r.top + r.height / 2 - 60);
+        popText(`🌟 +${bonus}`, "plus big", r.left + r.width / 2, r.top + r.height / 2 - 60);
       } else {
         tag = "🐴";
         stats.horses++;
@@ -823,9 +883,9 @@
     s.done = true;
     s.anim.pause();
     stats.fishCaught++;
-    updateScore(FISH_BONUS);
+    const bonus = updateScore(FISH_BONUS);
     sfx.coin();
-    popText(`🎣 +${FISH_BONUS}`, "plus big", (r.left + r.right) / 2, (r.top + r.bottom) / 2);
+    popText(`🎣 +${bonus}`, "plus big", (r.left + r.right) / 2, (r.top + r.bottom) / 2);
     s.el.textContent = "🐟✨";
     s.el.style.transition = "opacity 0.5s ease 0.5s";
     s.el.style.opacity = "0";
@@ -884,14 +944,84 @@
     s.anim.pause();
     s.el.style.pointerEvents = "none";
     stats.sharksScared++;
-    updateScore(SHARK_BOUNTY);
+    const bounty = updateScore(SHARK_BOUNTY);
     sfx.scare();
     const r = s.el.getBoundingClientRect();
-    popText(`😤 Scared it off! +${SHARK_BOUNTY}`, "plus", r.left + r.width / 2, r.top + r.height / 2);
+    popText(`😤 Scared it off! +${bounty}`, "plus", r.left + r.width / 2, r.top + r.height / 2);
     s.el.textContent = "💨";
     s.el.style.transition = "opacity 0.5s ease 0.2s";
     s.el.style.opacity = "0";
     setTimeout(() => removeSwimmer(s), 800);
+  }
+
+  // ---- the world won't sit still: the map spins, flips upside down, zooms,
+  //      drifts and shifts colour every few seconds ----
+  const MAP_CHANGE_MS = 4000;  // pick a new pose every 4 seconds
+  const MAP_TWEEN_MS = 2200;   // and glide into it over 2.2 seconds
+  const MAP_MAX_ZOOM = 2.4;    // how far in it can zoom
+
+  const mapState = { rot: 0, zoom: 1, u: 0, v: 0, hue: 0 };
+  let mapFrom = { ...mapState }, mapTo = { ...mapState }, mapTweenStart = 0;
+
+  // Smallest scale at which a viewport-sized image, rotated by rotDeg, still covers
+  // the whole viewport. Recomputed every frame so no blank corners ever show.
+  function mapCoverScale(rotDeg) {
+    const w = window.innerWidth, h = window.innerHeight;
+    const a = rotDeg * Math.PI / 180;
+    const c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a));
+    return Math.max(c + (h / w) * s, (w / h) * s + c) * 1.003;
+  }
+
+  function pickMapTarget() {
+    mapFrom = { ...mapState };
+    const kind = Math.floor(Math.random() * 5);
+    const dir = Math.random() < 0.5 ? 1 : -1;
+    let rot = mapFrom.rot;
+    if (kind === 0) rot += 180;                       // upside down
+    else if (kind === 1) rot += 90 * dir;             // quarter turn
+    else if (kind === 2) rot += 360 * dir;            // full spin
+    else rot += Math.random() * 270 - 135;            // any old angle
+
+    const angle = Math.random() * Math.PI * 2;
+    const mag = Math.sqrt(Math.random()) * 0.9;       // how far to drift (0-90% of what's safe)
+    mapTo = {
+      rot,
+      zoom: 1 + Math.random() * (MAP_MAX_ZOOM - 1),
+      u: Math.cos(angle) * mag,
+      v: Math.sin(angle) * mag,
+      hue: Math.random() * 360
+    };
+
+    // keep the angles small so they never grow forever
+    const base = 360 * Math.floor(mapFrom.rot / 360);
+    mapFrom.rot -= base;
+    mapTo.rot -= base;
+    mapTweenStart = performance.now();
+  }
+
+  function animateMap(now) {
+    const t = Math.min(1, (now - mapTweenStart) / MAP_TWEEN_MS);
+    const e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; // ease in-out
+    const lerp = k => mapFrom[k] + (mapTo[k] - mapFrom[k]) * e;
+    const rot = lerp("rot"), zoom = lerp("zoom"), u = lerp("u"), v = lerp("v"), hue = lerp("hue");
+    Object.assign(mapState, { rot, zoom, u, v, hue });
+
+    const w = window.innerWidth, h = window.innerHeight;
+    const a = rot * Math.PI / 180;
+    const c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a));
+    const S = mapCoverScale(rot) * zoom;
+    // how far the image can slide before an edge of it shows
+    const xMax = (w / 2) * c + (h / 2) * s, yMax = (w / 2) * s + (h / 2) * c;
+    const r = Math.max(0, Math.min(w * S / 2 - xMax, h * S / 2 - yMax));
+
+    map.style.transform = `translate(${u * r}px, ${v * r}px) rotate(${rot}deg) scale(${S})`;
+    map.style.filter = `hue-rotate(${hue}deg)`;
+    requestAnimationFrame(animateMap);
+  }
+
+  if (!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches)) {
+    requestAnimationFrame(animateMap);
+    setInterval(pickMapTarget, MAP_CHANGE_MS);
   }
 
   // ---- the gnome ----
@@ -933,12 +1063,12 @@
     // Random integer from -1000 to +1000 (inclusive)
     const delta = Math.floor(Math.random() * (GNOME_MAX_POINTS * 2 + 1)) - GNOME_MAX_POINTS;
     stats.gnomes++;
-    stats.gnomePoints += delta;
-    updateScore(delta);
-    sfx.gnome(delta);
+    const applied = updateScore(delta); // gains may be scaled down past the soft cap
+    stats.gnomePoints += applied;
+    sfx.gnome(applied);
 
-    const text = delta > 0 ? `+${delta}` : delta < 0 ? `−${Math.abs(delta)}` : "±0";
-    const cls = delta > 0 ? "plus" : delta < 0 ? "minus" : "neutral";
+    const text = applied > 0 ? `+${applied}` : applied < 0 ? `−${Math.abs(applied)}` : "±0";
+    const cls = applied > 0 ? "plus" : applied < 0 ? "minus" : "neutral";
     popText(text, `${cls} big huge`, window.innerWidth / 2, window.innerHeight * 0.5);
   }
   setInterval(spawnGnome, GNOME_EVERY_MS);
@@ -976,6 +1106,10 @@
       `🦈 Squares eaten by sharks: ${s.squaresLost} 😱🍽️`,
       `😤 Sharks scared off: ${s.sharksScared} 💪🛡️`,
       `🧙 Gnome visits: ${s.gnomes} 🍄 (net ${s.gnomePoints >= 0 ? "+" : "−"}${Math.abs(s.gnomePoints)} pts) 🎰🎲`,
+      `🖱️ Spam clicks punished: ${s.spamHits} (−${s.spamLost} pts) 🚫😤`,
+      ...(gainMultiplier(s.score) < 1
+        ? [`📉 Gains now ×${gainMultiplier(s.score).toFixed(2)} (past ${SOFT_CAP.toLocaleString()}!) 🧗🏔️`]
+        : []),
       `⏱️ Time played: ${formatTime(Date.now() - startTime)} ⌛`
     ];
 
