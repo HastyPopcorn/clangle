@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Square on the World</title>
+<title>CLANGY WHAMMTY</title>
 <style>
   html, body {
     margin: 0;
@@ -1081,31 +1081,31 @@
   }
 
   function mood(score) {
-    if (score >= 100) return "👑🔥 LEGEND!! 🔥👑";
-    if (score >= 50)  return "🤩🔥 On fire!";
-    if (score > 0)    return "😎👍 Nice one!";
-    if (score === 0)  return "😐🤷 Perfectly balanced";
-    if (score > -50)  return "😬📉 Ouch...";
-    return "💀🪦 Absolutely cursed";
+    if (score >= 100) return "👑🔥 AWESOME SCORE!!!!!!!!!!! 🔥👑";
+    if (score >= 50)  return "DECENT!";
+    if (score > 0)    return "solid stuff i supose";
+    if (score === 0)  return "MID";
+    if (score > -50)  return "terrible content";
+    return "sad sad sad...............";
   }
 
   function buildShareText() {
     const s = stats;
     const lines = [
-      "🌍🟦✨ SQUARES ON THE WORLD ✨🟦🌍",
+      "🌍🟦✨ CLANGY WHAMMTY ✨🟦🌍",
       "━━━━━━━━━━━━━━━━━━━━",
       `🏆 Score: ${s.score}  ${mood(s.score)}`,
       `📈 Peak score: ${s.peak} 🚀`,
       `🟦 Squares drawn: ${s.drawn} ✏️🎨`,
-      `✅ Wins (+${POINTS}): ${s.wins} 🎉🥳`,
+      `✅ Wins WOOOOO (+${POINTS}): ${s.wins} 🎉🥳`,
       `❌ Losses (−${POINTS}): ${s.losses} 😭💔`,
-      `🐴 Horses spotted: ${s.horses} 🏇🌾`,
-      `🌟 Special pictures: ${s.special} (+${SPECIAL_BONUS} each!) 🤩💎`,
+      `🐴 Horses spotted: ${s.horses} honse honse honse🏇🌾`,
+      `🌟 PERRY WADE ULTRA SPECIAL BOOGALOO: ${s.special} (+${SPECIAL_BONUS} each!) 🪑🪑🪑🪑🪑🪑`,
       `🐟 Fish seen: ${s.fish} 🌊👀`,
       `🎣 Fish caught in boxes: ${s.fishCaught} (+${FISH_BONUS} each!) 💰🤑`,
-      `🦈 Squares eaten by sharks: ${s.squaresLost} 😱🍽️`,
+      `🦈 Squares eaten by sharksAHHH SCARY SHARKS: ${s.squaresLost} 😱🍽️`,
       `😤 Sharks scared off: ${s.sharksScared} 💪🛡️`,
-      `🧙 Gnome visits: ${s.gnomes} 🍄 (net ${s.gnomePoints >= 0 ? "+" : "−"}${Math.abs(s.gnomePoints)} pts) 🎰🎲`,
+      `🧙 Gnome visitsAHHHHH SCARY GNOMES : ${s.gnomes} 🍄 (net ${s.gnomePoints >= 0 ? "+" : "−"}${Math.abs(s.gnomePoints)} pts) 🎰🎲`,
       `🖱️ Spam clicks punished: ${s.spamHits} (−${s.spamLost} pts) 🚫😤`,
       ...(gainMultiplier(s.score) < 1
         ? [`📉 Gains now ×${gainMultiplier(s.score).toFixed(2)} (past ${SOFT_CAP.toLocaleString()}!) 🧗🏔️`]
@@ -1145,7 +1145,7 @@
         document.body.appendChild(ta);
         ta.select();
         const ok = document.execCommand("copy");
-        ta.remove();
+        ta.remove(); 
         return ok;
       } catch (__) {
         return false;
