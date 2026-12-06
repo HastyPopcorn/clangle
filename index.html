@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SCLANGY HAMMY</title>
+<title>Square on the World</title>
 <style>
   html, body {
     margin: 0;
@@ -185,7 +185,7 @@
   }
 
   /* Swimming fish (good) and sharks (danger) */
-  .fish, .shark {
+  .fish, .shark, .bat {
     position: fixed;
     left: 0;
     z-index: 5;
@@ -193,7 +193,7 @@
     user-select: none;
     will-change: transform;
   }
-  .fish { pointer-events: none; }
+  .fish, .bat { pointer-events: none; }
   .shark {
     pointer-events: auto;   /* tap the shark to scare it off */
     cursor: pointer;
@@ -278,12 +278,33 @@
   }
   .delta.huge { font-size: 5.5rem; z-index: 9; }
   .delta.neutral { color: #fff; }
+
+  /* Mute button */
+  #mute {
+    position: fixed;
+    top: 58px;
+    left: 14px;
+    z-index: 3;
+    width: 42px;
+    height: 42px;
+    padding: 0;
+    font-size: 1.2rem;
+    line-height: 1;
+    color: #fff;
+    background: rgba(0, 0, 0, 0.55);
+    border: 0;
+    border-radius: 50%;
+    cursor: pointer;
+    backdrop-filter: blur(4px);
+  }
+  #mute:hover { background: rgba(0, 0, 0, 0.75); }
 </style>
 </head>
 <body>
   <div id="map"></div>
   <div id="stage"></div>
   <div id="score">Score: 0</div>
+  <button id="mute" type="button" aria-label="Mute sound">🔊</button>
   <div id="hint">Click and drag anywhere to draw a square</div>
   <button id="reset" type="button">Clear squares</button>
   <div id="error"></div>
@@ -319,13 +340,14 @@
   const MIN_SIZE = 20;          // ignore accidental tiny drags (px)
   const POINTS = 10;            // points won or lost per square
   const WIN_CHANCE = 0.5;       // 50% +10, otherwise -10
-  const HORSE_CHANCE = 0.75;    // 75% chance a square gets a picture
-  const SPECIAL_SHARE = 0.6;    // 1 in 5 of those pictures is the special one...
+  const HORSE_CHANCE = 0.35;    // 35% chance a square gets a picture
+  const SPECIAL_SHARE = 0.2;    // 1 in 5 of those pictures is the special one...
   const SPECIAL_BONUS = 350;    // ...and it gives +350 points
   const FISH_EVERY_MS = 10000;  // a fish appears every 10 seconds
   const FISH_MIN_PX = 32;       // fish come in random sizes...
   const FISH_MAX_PX = 112;      // ...between these two
   const FISH_BONUS = 100;       // a fish fully inside a square = +100
+  const BATS_EVERY_MS = 30000;  // a swarm of (purely cosmetic) bats every 30 seconds
 
   // Danger: sharks eat your squares!
   const SHARK_EVERY_MS = 20000;   // a shark shows up every 20 seconds
@@ -371,6 +393,143 @@
   const mapReady = loadFirst(MAP_SOURCES).then(url => (mapUrl = url)).catch(() => { mapUrl = null; });
   loadFirst(HORSE_SOURCES).then(url => (horseUrl = url)).catch(() => { horseUrl = null; });
   loadFirst(SPECIAL_SOURCES).then(url => (specialUrl = url)).catch(() => { specialUrl = null; });
+
+  // ---- sound effects (synthesised with the Web Audio API, so no files needed) ----
+  const muteBtn = document.getElementById("mute");
+  let audioCtx = null, audioUnlocked = false, muted = false;
+  try { muted = localStorage.getItem("muted") === "1"; } catch (_) {}
+
+  function renderMute() {
+    muteBtn.textContent = muted ? "🔇" : "🔊";
+    muteBtn.setAttribute("aria-label", muted ? "Unmute sound" : "Mute sound");
+  }
+  renderMute();
+
+  // Browsers only allow sound after a click/tap, so this runs on the first interaction
+  function ensureAudio() {
+    audioUnlocked = true;
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+  }
+  const canPlay = () => !muted && audioCtx && audioCtx.state === "running";
+
+  function tone(freq, dur, { to, type = "sine", vol = 0.2, delay = 0 } = {}) {
+    if (!canPlay()) return;
+    const t0 = audioCtx.currentTime + delay;
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t0);
+    if (to) osc.frequency.exponentialRampToValueAtTime(to, t0 + dur);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(vol, t0 + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    osc.connect(g).connect(audioCtx.destination);
+    osc.start(t0);
+    osc.stop(t0 + dur + 0.03);
+  }
+
+  function noise(dur, vol, delay = 0, freq = 1000, q = 0.8) {
+    if (!canPlay()) return;
+    const t0 = audioCtx.currentTime + delay;
+    const len = Math.floor(audioCtx.sampleRate * dur);
+    const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+    const src = audioCtx.createBufferSource();
+    src.buffer = buf;
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.frequency.value = freq;
+    filter.Q.value = q;
+    const g = audioCtx.createGain();
+    g.gain.setValueAtTime(vol, t0);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    src.connect(filter).connect(g).connect(audioCtx.destination);
+    src.start(t0);
+  }
+
+  function speak(text) {
+    if (muted || !audioUnlocked || !("speechSynthesis" in window)) return;
+    try {
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.pitch = 0.1;  // deep gnome voice
+      u.rate = 0.6;
+      speechSynthesis.speak(u);
+    } catch (_) {}
+  }
+
+  const sfx = {
+    win()  { [523.25, 659.25, 783.99].forEach((f, i) => tone(f, 0.14, { type: "triangle", vol: 0.22, delay: i * 0.09 })); },
+    lose() { [392, 329.63, 261.63].forEach((f, i) => tone(f, 0.18, { type: "sawtooth", vol: 0.1, delay: i * 0.12 })); },
+    horse() {
+      tone(520, 0.25, { to: 1000, type: "sawtooth", vol: 0.1 });
+      tone(1000, 0.4, { to: 330, type: "sawtooth", vol: 0.1, delay: 0.25 });
+    },
+    special() {
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, 0.16, { type: "square", vol: 0.12, delay: i * 0.1 }));
+      tone(1046.5, 0.7, { type: "triangle", vol: 0.2, delay: 0.45 });
+      tone(1318.5, 0.7, { type: "triangle", vol: 0.15, delay: 0.45 });
+    },
+    fishSpawn() {
+      tone(300, 0.12, { to: 700, vol: 0.18 });
+      tone(350, 0.12, { to: 800, vol: 0.14, delay: 0.14 });
+    },
+    coin() {
+      tone(987.77, 0.08, { type: "square", vol: 0.12 });
+      tone(1318.51, 0.45, { type: "square", vol: 0.12, delay: 0.08 });
+    },
+    siren() { for (let i = 0; i < 5; i++) tone(i % 2 ? 620 : 880, 0.5, { type: "triangle", vol: 0.18, delay: i * 0.5 }); },
+    bats() {
+      // high-pitched squeaks plus wing flutters, spread over the swarm's crossing
+      for (let i = 0; i < 16; i++) {
+        const f = 3500 + Math.random() * 3000;
+        tone(f, 0.05 + Math.random() * 0.06, { to: f * (0.6 + Math.random() * 0.9), vol: 0.04, delay: Math.random() * 3.5 });
+      }
+      for (let i = 0; i < 12; i++) noise(0.09, 0.06, i * 0.28 + Math.random() * 0.1, 700, 1.2);
+    },
+    sharkArrive() {
+      tone(150, 0.9, { to: 55, type: "sawtooth", vol: 0.18 });
+      noise(0.9, 0.12, 0, 300, 0.6);
+    },
+    chomp() {
+      noise(0.25, 0.35, 0, 900, 0.7);
+      tone(220, 0.25, { to: 60, type: "square", vol: 0.2 });
+    },
+    scare() {
+      noise(0.4, 0.25, 0, 2200, 0.9);
+      tone(500, 0.3, { to: 1200, type: "triangle", vol: 0.15 });
+    },
+    gnome(delta) {
+      speak("hello bro");
+      const t = 1.2; // wait for the greeting, then react to the points
+      if (delta > 0) {
+        [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, 0.18, { type: "triangle", vol: 0.25, delay: t + i * 0.1 }));
+      } else if (delta < 0) {
+        [293.66, 277.18, 261.63, 233.08].forEach((f, i) => tone(f, 0.35, { type: "sawtooth", vol: 0.12, delay: t + i * 0.3 }));
+      } else {
+        tone(440, 0.3, { type: "sine", vol: 0.15, delay: t });
+      }
+    },
+    clear() { noise(0.35, 0.2, 0, 1500, 0.5); },
+    share() {
+      tone(880, 0.12, { type: "triangle", vol: 0.2 });
+      tone(1174.66, 0.3, { type: "triangle", vol: 0.2, delay: 0.12 });
+    }
+  };
+
+  muteBtn.addEventListener("click", () => {
+    muted = !muted;
+    try { localStorage.setItem("muted", muted ? "1" : "0"); } catch (_) {}
+    if (muted && "speechSynthesis" in window) { try { speechSynthesis.cancel(); } catch (_) {} }
+    renderMute();
+    ensureAudio();
+    if (!muted) setTimeout(sfx.coin, 60);
+  });
 
   // ---- helpers ----
   function randomColor() {
@@ -448,6 +607,7 @@
   // ---- drawing ----
   stage.addEventListener("pointerdown", e => {
     if (e.button !== undefined && e.button !== 0) return;
+    ensureAudio();
     drawing = true;
     startX = e.clientX; startY = e.clientY;
     stage.setPointerCapture(e.pointerId);
@@ -503,6 +663,7 @@
     updateScore(delta);
     const r = sq.getBoundingClientRect();
     popDelta(delta, r.left + r.width / 2, r.top + r.height / 2);
+    if (won) sfx.win(); else sfx.lose();
 
     // Independent 35% chance the square gets a picture. 1 in 5 of those
     // pictures is the special image (+350); the rest are horses.
@@ -513,11 +674,13 @@
         stats.special++;
         addSpecial(sq, specialUrl);
         updateScore(SPECIAL_BONUS);
+        setTimeout(() => sfx.special(), 400);
         popText(`🌟 +${SPECIAL_BONUS}`, "plus big", r.left + r.width / 2, r.top + r.height / 2 - 60);
       } else {
         tag = "🐴";
         stats.horses++;
         addHorse(sq, size);
+        setTimeout(() => sfx.horse(), 400);
       }
     }
 
@@ -541,7 +704,7 @@
     }
   });
 
-  resetBtn.addEventListener("click", clearAll);
+  resetBtn.addEventListener("click", () => { ensureAudio(); sfx.clear(); clearAll(); });
 
   // ---- swimmers: fish (good) and sharks (danger) ----
   const swimmers = new Set();
@@ -566,7 +729,8 @@
   }
 
   // Send an emoji swimming across the screen at a random height
-  function launch(emoji, sizePx, duration, cls, type) {
+  // opts (all optional): top (px), fromLeft (bool), wiggle (px), delay (ms)
+  function launch(emoji, sizePx, duration, cls, type, opts = {}) {
     const w = window.innerWidth, h = window.innerHeight;
     const el = document.createElement("div");
     el.className = cls;
@@ -574,21 +738,24 @@
     el.style.fontSize = sizePx + "px";
 
     const topMin = 70, topMax = Math.max(topMin + 20, h - sizePx - 20);
-    el.style.top = (topMin + Math.random() * (topMax - topMin)) + "px";
+    const top = opts.top !== undefined ? opts.top : topMin + Math.random() * (topMax - topMin);
+    el.style.top = top + "px";
 
-    const fromLeft = Math.random() < 0.5;
+    const fromLeft = opts.fromLeft !== undefined ? opts.fromLeft : Math.random() < 0.5;
+    const wiggle = opts.wiggle !== undefined ? opts.wiggle : 18;
     const x0 = fromLeft ? -sizePx * 1.6 : w + sizePx * 0.4;
     const x1 = fromLeft ? w + sizePx * 0.4 : -sizePx * 1.6;
     const flip = fromLeft ? -1 : 1; // these emoji face left by default
     const frames = [0, 0.25, 0.5, 0.75, 1].map((t, i) => {
       const x = x0 + (x1 - x0) * t;
-      const y = i % 2 === 0 ? -18 : 18; // wiggle as it swims
+      const y = i % 2 === 0 ? -wiggle : wiggle; // wiggle as it swims
       return { transform: `translate(${x}px, ${y}px) scaleX(${flip})` };
     });
 
     document.body.appendChild(el);
     const s = { el, type, done: false, anim: null };
-    s.anim = el.animate(frames, { duration, easing: "linear" });
+    // fill "backwards" keeps a delayed swimmer parked off-screen until its turn
+    s.anim = el.animate(frames, { duration, easing: "linear", delay: opts.delay || 0, fill: "backwards" });
     s.anim.onfinish = () => removeSwimmer(s);
     swimmers.add(s);
     startLoop();
@@ -604,7 +771,7 @@
 
   function tick() {
     for (const s of swimmers) {
-      if (s.done) continue;
+      if (s.done || s.type === "bat") continue; // bats are purely cosmetic
       const r = shrink(s.el.getBoundingClientRect(), s.type === "fish" ? 0.15 : 0.2);
       if (s.type === "fish") {
         for (const sq of squares) {
@@ -625,8 +792,31 @@
     const duration = 5500 + Math.random() * 3500;
     launch("🐟", size, duration, "fish", "fish");
     stats.fish++;
+    sfx.fishSpawn();
   }
   setInterval(spawnFish, FISH_EVERY_MS);
+
+  // Bats: a swarm crosses the screen every 30 seconds. Same swimming logic as
+  // the fish, but they never catch, bite or score anything.
+  function spawnBats() {
+    const count = 8 + Math.floor(Math.random() * 7); // 8-14 bats
+    const h = window.innerHeight;
+    const fromLeft = Math.random() < 0.5;
+    const centerY = 100 + Math.random() * Math.max(40, h - 300);
+
+    for (let i = 0; i < count; i++) {
+      const size = Math.round(24 + Math.random() * 40);
+      const top = Math.min(Math.max(60, centerY + (Math.random() - 0.5) * 220), Math.max(80, h - size - 20));
+      launch("🦇", size, 4500 + Math.random() * 2500, "bat", "bat", {
+        fromLeft,
+        top,
+        wiggle: 30 + Math.random() * 30,
+        delay: Math.random() * 1800
+      });
+    }
+    sfx.bats();
+  }
+  setInterval(spawnBats, BATS_EVERY_MS);
 
   // Fully inside a square => caught!
   function catchFish(s, r) {
@@ -634,6 +824,7 @@
     s.anim.pause();
     stats.fishCaught++;
     updateScore(FISH_BONUS);
+    sfx.coin();
     popText(`🎣 +${FISH_BONUS}`, "plus big", (r.left + r.right) / 2, (r.top + r.bottom) / 2);
     s.el.textContent = "🐟✨";
     s.el.style.transition = "opacity 0.5s ease 0.5s";
@@ -647,6 +838,7 @@
   function sharkWarning() {
     if (squares.length === 0) return; // nothing to eat yet
     warning.style.display = "block";
+    sfx.siren();
     setTimeout(() => {
       warning.style.display = "none";
       if (squares.length > 0) spawnShark();
@@ -657,6 +849,7 @@
   function spawnShark() {
     const size = Math.round(90 + Math.random() * 40);
     const s = launch("🦈", size, 5000, "shark", "shark");
+    sfx.sharkArrive();
     s.el.addEventListener("pointerdown", e => {
       e.stopPropagation();
       scareShark(s);
@@ -672,6 +865,7 @@
     stats.squaresLost++;
     stats.history.push("🦈");
     updateScore(-SHARK_PENALTY);
+    sfx.chomp();
     popText(`🦈 CHOMP! −${SHARK_PENALTY}`, "danger", r.left + r.width / 2, r.top + r.height / 2);
 
     const gone = sq.animate(
@@ -691,6 +885,7 @@
     s.el.style.pointerEvents = "none";
     stats.sharksScared++;
     updateScore(SHARK_BOUNTY);
+    sfx.scare();
     const r = s.el.getBoundingClientRect();
     popText(`😤 Scared it off! +${SHARK_BOUNTY}`, "plus", r.left + r.width / 2, r.top + r.height / 2);
     s.el.textContent = "💨";
@@ -740,6 +935,7 @@
     stats.gnomes++;
     stats.gnomePoints += delta;
     updateScore(delta);
+    sfx.gnome(delta);
 
     const text = delta > 0 ? `+${delta}` : delta < 0 ? `−${Math.abs(delta)}` : "±0";
     const cls = delta > 0 ? "plus" : delta < 0 ? "minus" : "neutral";
@@ -755,31 +951,31 @@
   }
 
   function mood(score) {
-    if (score >= 100) return "👑🔥 yayayayayayayay!! 🔥👑";
+    if (score >= 100) return "👑🔥 LEGEND!! 🔥👑";
     if (score >= 50)  return "🤩🔥 On fire!";
-    if (score > 0)    return "😎👍 Nice one! cooool";
-    if (score === 0)  return "😐🤷 not very good";
+    if (score > 0)    return "😎👍 Nice one!";
+    if (score === 0)  return "😐🤷 Perfectly balanced";
     if (score > -50)  return "😬📉 Ouch...";
-    return "💀🪦 OH NOrsed";
+    return "💀🪦 Absolutely cursed";
   }
 
   function buildShareText() {
     const s = stats;
     const lines = [
-      "🌍🟦✨ SCLANGY HAMMY ✨🟦🌍",
+      "🌍🟦✨ SQUARES ON THE WORLD ✨🟦🌍",
       "━━━━━━━━━━━━━━━━━━━━",
       `🏆 Score: ${s.score}  ${mood(s.score)}`,
       `📈 Peak score: ${s.peak} 🚀`,
       `🟦 Squares drawn: ${s.drawn} ✏️🎨`,
-      `✅ Wins (+${POINTS}): ${s.wins} 🎉🥳 yapoo wiphieee !!!!!`,
-      `❌ Losses (−${POINTS}): ${s.losses} 😭💔 AHHHHH SAD SAD SAD `,
-      `🐴 Horse mules: ${s.horses} 🏇🌾`,
-      `🌟 PERRY WADE ULTRA BOOGALOO EXTREME: ${s.special} (+${SPECIAL_BONUS} each!) 🤩💎`,
+      `✅ Wins (+${POINTS}): ${s.wins} 🎉🥳`,
+      `❌ Losses (−${POINTS}): ${s.losses} 😭💔`,
+      `🐴 Horses spotted: ${s.horses} 🏇🌾`,
+      `🌟 Special pictures: ${s.special} (+${SPECIAL_BONUS} each!) 🤩💎`,
       `🐟 Fish seen: ${s.fish} 🌊👀`,
-      `🎣 Fish caught in boxes: ${s.fishCaught} (+${FISH_BONUS} each! wow. wow. just wow.) 💰🤑`,
-      `🦈 Squares eaten by sharks AHHHH SCARY SHARKS: ${s.squaresLost} 😱🍽️`,
-      `😤 Sharks sAHHHHHHH ${s.sharksScared} 💪🛡️`,
-      `🧙 THE SCARY GNOME. : ${s.gnomes} 🍄 (net ${s.gnomePoints >= 0 ? "+" : "−"}${Math.abs(s.gnomePoints)} pts) 🎰🎲`,
+      `🎣 Fish caught in boxes: ${s.fishCaught} (+${FISH_BONUS} each!) 💰🤑`,
+      `🦈 Squares eaten by sharks: ${s.squaresLost} 😱🍽️`,
+      `😤 Sharks scared off: ${s.sharksScared} 💪🛡️`,
+      `🧙 Gnome visits: ${s.gnomes} 🍄 (net ${s.gnomePoints >= 0 ? "+" : "−"}${Math.abs(s.gnomePoints)} pts) 🎰🎲`,
       `⏱️ Time played: ${formatTime(Date.now() - startTime)} ⌛`
     ];
 
@@ -824,7 +1020,9 @@
   }
 
   shareBtn.addEventListener("click", async () => {
+    ensureAudio();
     const ok = await copyText(buildShareText());
+    if (ok) sfx.share();
     showToast(ok ? "📋 Copied to clipboard! Go paste it! 🎉🥳" : "😢 Couldn't copy — try a different browser");
   });
 })();
