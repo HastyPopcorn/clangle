@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Square on the World</title>
+<title>CLANGY WHAMMY</title>
 <style>
   html, body {
     margin: 0;
@@ -369,10 +369,10 @@
 
   // Anti-spam: pressing more than SPAM_MAX_CLICKS times within SPAM_WINDOW_MS
   // costs points, and the penalty grows the longer you keep it up.
-  const SPAM_WINDOW_MS = 2000;
-  const SPAM_MAX_CLICKS = 5;      // ~2.5 presses a second is the speed limit
-  const SPAM_PENALTY_STEP = 10;   // 1st spam click -10, 2nd -20, 3rd -30...
-  const SPAM_PENALTY_CAP = 200;
+  const SPAM_WINDOW_MS = 1000;
+  const SPAM_MAX_CLICKS = 7;      // ~2.5 presses a second is the speed limit
+  const SPAM_PENALTY_STEP = 7;   // 1st spam click -10, 2nd -20, 3rd -30...
+  const SPAM_PENALTY_CAP = 125;
 
   // Soft cap: past this score, every gain is scaled down logarithmically
   const SOFT_CAP = 75000;
@@ -1110,18 +1110,18 @@
   }
 
   function mood(score) {
-    if (score >= 100) return "👑🔥 LEGEND!! 🔥👑";
-    if (score >= 50)  return "🤩🔥 On fire!";
-    if (score > 0)    return "😎👍 Nice one!";
-    if (score === 0)  return "😐🤷 Perfectly balanced";
-    if (score > -50)  return "😬📉 Ouch...";
-    return "💀🪦 Absolutely cursed";
+    if (score >= 100) return "👑🔥 OH YAH EH YEAH WOOP 🔥👑";
+    if (score >= 50)  return "🤩🔥 aflame";
+    if (score > 0)    return "😎👍 GOOD";
+    if (score === 0)  return "😐🤷 MIDULE";
+    if (score > -50)  return "😬📉 AH MAN";
+    return "💀🪦 PREGNANT WITH REGRET";
   }
 
   function buildShareText() {
     const s = stats;
     const lines = [
-      "🌍🟦✨ SQUARES ON THE WORLD ✨🟦🌍",
+      "🌍🟦✨ SCLAMMY WHAMMY ✨🟦🌍",
       "━━━━━━━━━━━━━━━━━━━━",
       `🏆 Score: ${s.score}  ${mood(s.score)}`,
       `📈 Peak score: ${s.peak} 🚀`,
@@ -1129,7 +1129,7 @@
       `✅ Wins (+${POINTS}): ${s.wins} 🎉🥳`,
       `❌ Losses (−${POINTS}): ${s.losses} 😭💔`,
       `🐴 Horses spotted: ${s.horses} 🏇🌾`,
-      `🌟 Special pictures: ${s.special} (+${SPECIAL_BONUS} each!) 🤩💎`,
+      `🌟 ULTRA PERRY WADE SPECIAL: ${s.special} (+${SPECIAL_BONUS} each!) 🤩💎`,
       `🐟 Fish seen: ${s.fish} 🌊👀`,
       `🎣 Fish caught in boxes: ${s.fishCaught} (+${FISH_BONUS} each!) 💰🤑`,
       `🦈 Squares eaten by sharks: ${s.squaresLost} 😱🍽️`,
