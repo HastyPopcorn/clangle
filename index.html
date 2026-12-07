@@ -299,6 +299,83 @@
     backdrop-filter: blur(4px);
   }
   #mute:hover { background: rgba(0, 0, 0, 0.75); }
+
+  /* Shop and options buttons */
+  .menu-btn {
+    position: fixed;
+    left: 14px;
+    z-index: 10;
+    padding: 9px 14px;
+    font: inherit;
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: #fff;
+    background: rgba(0, 0, 0, 0.55);
+    border: 0;
+    border-radius: 999px;
+    cursor: pointer;
+    backdrop-filter: blur(4px);
+  }
+  .menu-btn:hover { background: rgba(0, 0, 0, 0.75); }
+  #shopBtn { top: 108px; }
+  #optionsBtn { top: 156px; }
+
+  /* Pop-up panels. No dark backdrop, so you can still tap sharks around them */
+  .panel {
+    position: fixed;
+    top: 206px;
+    left: 14px;
+    z-index: 10;
+    display: none;
+    width: min(320px, calc(100vw - 28px));
+    max-height: calc(100vh - 320px);
+    min-height: 160px;
+    overflow-y: auto;
+    box-sizing: border-box;
+    padding: 14px;
+    color: #fff;
+    background: rgb(20, 20, 30);
+    border: 2px solid #fff;
+    border-radius: 16px;
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.4);
+  }
+  .panel.open { display: block; }
+  .panel-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+    font-weight: 800;
+    font-size: 1.1rem;
+  }
+  .close {
+    font: inherit;
+    color: #fff;
+    background: transparent;
+    border: 0;
+    cursor: pointer;
+  }
+  .item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    margin-top: 8px;
+    padding: 9px 12px;
+    box-sizing: border-box;
+    font: inherit;
+    text-align: left;
+    color: #fff;
+    background: rgba(255, 255, 255, 0.1);
+    border: 2px solid transparent;
+    border-radius: 12px;
+    cursor: pointer;
+  }
+  .item:disabled { opacity: 0.45; cursor: default; }
+  .item.selected { border-color: #5dff8a; opacity: 1; }
+  .item .name { flex: 1; font-weight: 600; }
+  .item .status { font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+  .preview { width: 30px; height: 30px; flex: none; background: #ffcf3c; }
 </style>
 </head>
 <body>
@@ -306,6 +383,16 @@
   <div id="stage"></div>
   <div id="score">Score: 0</div>
   <button id="mute" type="button" aria-label="Mute sound">🔊</button>
+  <button id="shopBtn" class="menu-btn" type="button">🛒 Shop</button>
+  <button id="optionsBtn" class="menu-btn" type="button">⚙️ Options</button>
+  <div id="shopPanel" class="panel">
+    <div class="panel-head"><span>🛒 Shape shop</span><button class="close" type="button" aria-label="Close">✕</button></div>
+    <div class="items"></div>
+  </div>
+  <div id="optionsPanel" class="panel">
+    <div class="panel-head"><span>⚙️ Choose your shape</span><button class="close" type="button" aria-label="Close">✕</button></div>
+    <div class="items"></div>
+  </div>
   <div id="hint">Click and drag anywhere to draw a square</div>
   <button id="reset" type="button">Clear squares</button>
   <div id="error"></div>
@@ -378,6 +465,29 @@
   const SOFT_CAP = 75000;
   const SOFT_CAP_STEEPNESS = 1;   // higher = gains shrink faster
 
+  // ---- shop: shapes and prices (edit these to taste) ----
+  // Heart outline, generated as percentage points for clip-path
+  const HEART = "polygon(" + Array.from({ length: 40 }, (_, i) => {
+    const t = (i / 40) * Math.PI * 2;
+    const x = 16 * Math.pow(Math.sin(t), 3);
+    const y = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t);
+    return `${(50 + x / 16 * 50).toFixed(1)}% ${((11.9 - y) / 28.9 * 100).toFixed(1)}%`;
+  }).join(", ") + ")";
+
+  const SHAPES = [
+    { id: "square",   name: "Square",   price: 0 },
+    { id: "circle",   name: "Circle",   price: 100, round: true },
+    { id: "triangle", name: "Triangle", price: 200,
+      clip: "polygon(50% 0, 100% 100%, 0 100%)" },
+    { id: "diamond",  name: "Diamond",  price: 350,
+      clip: "polygon(50% 0, 100% 50%, 50% 100%, 0 50%)" },
+    { id: "hexagon",  name: "Hexagon",  price: 600,
+      clip: "polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%)" },
+    { id: "star",     name: "Star",     price: 1000,
+      clip: "polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%)" },
+    { id: "heart",    name: "Heart",    price: 2000, clip: HEART }
+  ];
+
   const stage = document.getElementById("stage");
   const map = document.getElementById("map");
   const hint = document.getElementById("hint");
@@ -397,6 +507,14 @@
     fish: 0, fishCaught: 0, squaresLost: 0, sharksScared: 0,
     gnomes: 0, gnomePoints: 0, special: 0, spamHits: 0, spamLost: 0, history: []
   };
+
+  // Bought shapes and the one in use are remembered between visits
+  let owned = new Set(["square"]), selected = "square";
+  try {
+    const saved = JSON.parse(localStorage.getItem("shapes"));
+    SHAPES.forEach(s => { if (saved.owned.includes(s.id)) owned.add(s.id); });
+    if (owned.has(saved.selected)) selected = saved.selected;
+  } catch (_) {}
 
   // ---- image preloading ----
   function loadFirst(sources, i = 0) {
@@ -582,6 +700,7 @@
     const m = gainMultiplier(stats.score);
     scoreEl.textContent = "Score: " + stats.score.toLocaleString() +
       (m < 1 ? `  📉 gains ×${m.toFixed(2)}` : "");
+    renderMenus(); // keep "can I afford it?" up to date
   }
 
   // Adds points and returns the amount actually applied. Gains are scaled down
@@ -616,6 +735,103 @@
   function popDelta(delta, x, y) {
     popText((delta > 0 ? "+" : "−") + Math.abs(delta), delta > 0 ? "plus" : "minus", x, y);
   }
+
+  // ---- shop and options menus ----
+  const shopPanel = document.getElementById("shopPanel");
+  const optionsPanel = document.getElementById("optionsPanel");
+  const menuItems = [];
+
+  // Make an element look like the given shape
+  function applyShape(el, id) {
+    const shape = SHAPES.find(s => s.id === id);
+    if (shape.round) {
+      el.style.borderRadius = "50%";
+      el.style.overflow = "hidden";
+    }
+    if (shape.clip) {
+      el.style.clipPath = shape.clip;
+      el.style.border = "0";
+    }
+  }
+
+  function saveShapes() {
+    try { localStorage.setItem("shapes", JSON.stringify({ owned: [...owned], selected })); } catch (_) {}
+  }
+
+  function selectShape(id) {
+    selected = id;
+    saveShapes();
+    hint.textContent = `Click and drag anywhere to draw a ${id}`;
+    renderMenus();
+  }
+
+  function buyShape(shape) {
+    if (owned.has(shape.id) || stats.score < shape.price) return;
+    owned.add(shape.id);
+    selectShape(shape.id);       // start using it straight away
+    updateScore(-shape.price);
+    sfx.coin();
+    showToast(`🛍️ ${shape.name} bought and equipped!`);
+  }
+
+  function buildMenu(panel, kind) {
+    const list = panel.querySelector(".items");
+    for (const shape of SHAPES) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "item";
+      const preview = document.createElement("span");
+      preview.className = "preview";
+      applyShape(preview, shape.id);
+      const name = document.createElement("span");
+      name.className = "name";
+      name.textContent = shape.name;
+      const status = document.createElement("span");
+      status.className = "status";
+      btn.append(preview, name, status);
+      btn.addEventListener("click", () => {
+        ensureAudio();
+        if (kind === "shop") buyShape(shape);
+        else selectShape(shape.id);
+      });
+      list.appendChild(btn);
+      menuItems.push({ shape, kind, btn, status });
+    }
+  }
+
+  function renderMenus() {
+    for (const { shape, kind, btn, status } of menuItems) {
+      const have = owned.has(shape.id);
+      const using = selected === shape.id;
+      btn.classList.toggle("selected", using);
+      if (kind === "shop") {
+        btn.disabled = have || stats.score < shape.price;
+        status.textContent = have ? "✅ Owned" : `${shape.price.toLocaleString()} pts`;
+      } else {
+        btn.disabled = !have;
+        status.textContent = using ? "In use" : have ? "Use" : "🔒 Locked";
+      }
+    }
+  }
+
+  function closePanels() {
+    shopPanel.classList.remove("open");
+    optionsPanel.classList.remove("open");
+  }
+
+  function togglePanel(panel) {
+    const wasOpen = panel.classList.contains("open");
+    closePanels();
+    if (!wasOpen) panel.classList.add("open");
+    ensureAudio();
+  }
+
+  buildMenu(shopPanel, "shop");
+  buildMenu(optionsPanel, "options");
+  selectShape(selected);
+  document.getElementById("shopBtn").addEventListener("click", () => togglePanel(shopPanel));
+  document.getElementById("optionsBtn").addEventListener("click", () => togglePanel(optionsPanel));
+  document.querySelectorAll(".panel .close").forEach(b => b.addEventListener("click", closePanels));
 
   // ---- anti-spam: too many presses in a short time costs points ----
   let clickTimes = [], spamStreak = 0;
@@ -692,6 +908,7 @@
   stage.addEventListener("pointerdown", e => {
     if (e.button !== undefined && e.button !== 0) return;
     ensureAudio();
+    closePanels();
     checkSpam(e);
     drawing = true;
     startX = e.clientX; startY = e.clientY;
@@ -701,6 +918,7 @@
     current = document.createElement("div");
     current.className = "square";
     current.style.background = randomColor();
+    applyShape(current, selected);
     document.body.appendChild(current);
     setSquare(current, startX, startY, startX, startY);
   });
@@ -780,8 +998,9 @@
     if (squares.length === 0) hint.classList.remove("hidden");
   });
 
-  // Esc cancels a drag in progress (it never wipes your finished squares)
+  // Esc closes menus and cancels a drag in progress (it never wipes your finished squares)
   window.addEventListener("keydown", e => {
+    if (e.key === "Escape") closePanels();
     if (e.key === "Escape" && drawing && current) {
       drawing = false;
       current.remove();
@@ -1126,6 +1345,7 @@
       `🏆 Score: ${s.score}  ${mood(s.score)}`,
       `📈 Peak score: ${s.peak} 🚀`,
       `🟦 Squares drawn: ${s.drawn} ✏️🎨`,
+      `🛍️ Shapes owned: ${owned.size}/${SHAPES.length} 🔺⭐`,
       `✅ Wins (+${POINTS}): ${s.wins} 🎉🥳`,
       `❌ Losses (−${POINTS}): ${s.losses} 😭💔`,
       `🐴 Horses spotted: ${s.horses} 🏇🌾`,
