@@ -5,372 +5,79 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CLANGY WHAMMY</title>
 <style>
-  html, body {
-    margin: 0;
-    height: 100%;
-    overflow: hidden;
-    background: #fff;
-    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #fff; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 
-  /* The world map photo, hidden until the first square has been drawn */
-  #map {
-    position: fixed;
-    inset: 0;
-    background-size: cover;
-    background-position: center;
-    background-repeat: no-repeat;
-    will-change: transform, filter;
-    opacity: 0;
-    transition: opacity 0.8s ease;
-    z-index: 0;
-  }
+  #map { position: fixed; inset: 0; background-size: cover; background-position: center; background-repeat: no-repeat; will-change: transform, filter; opacity: 0; transition: opacity 0.8s ease; z-index: 0; }
   #map.visible { opacity: 1; }
 
-  /* Invisible layer that catches the drawing gestures */
   #stage { position: fixed; inset: 0; touch-action: none; cursor: crosshair; z-index: 1; }
 
-  /* Every square the user draws (they persist) */
-  .square {
-    position: fixed;
-    box-sizing: border-box;
-    border: 2px solid rgba(0, 0, 0, 0.35);
-    opacity: 1;
-    transition: opacity 0.8s ease;
-    z-index: 1;
-    pointer-events: none;
-  }
+  .square { position: fixed; box-sizing: border-box; border: 2px solid rgba(0, 0, 0, 0.35); opacity: 1; transition: opacity 0.8s ease; z-index: 1; pointer-events: none; }
   .square.done { opacity: 0.9; }
 
-  /* Horse shown inside a square (35% of the time) */
-  .horse {
-    position: absolute;
-    inset: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background-size: cover;
-    background-position: center;
-    line-height: 1;
-  }
+  .horse { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background-size: cover; background-position: center; line-height: 1; }
 
-  #hint {
-    position: fixed;
-    inset: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: #9aa0a6;
-    font-size: 1.1rem;
-    letter-spacing: 0.02em;
-    text-align: center;
-    padding: 0 24px;
-    pointer-events: none;
-    user-select: none;
-    transition: opacity 0.3s ease;
-    z-index: 2;
-  }
+  #hint { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; color: #9aa0a6; font-size: 1.1rem; letter-spacing: 0.02em; text-align: center; padding: 0 24px; pointer-events: none; user-select: none; transition: opacity 0.3s ease; z-index: 2; }
   #hint.hidden { opacity: 0; }
 
-  #score {
-    position: fixed;
-    top: 14px;
-    left: 14px;
-    z-index: 3;
-    padding: 8px 14px;
-    font-size: 1rem;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-    color: #fff;
-    background: rgba(0, 0, 0, 0.55);
-    border-radius: 999px;
-    backdrop-filter: blur(4px);
-    pointer-events: none;
-    user-select: none;
-  }
+  #score { position: fixed; top: 14px; left: 14px; z-index: 3; padding: 8px 14px; font-size: 1rem; font-weight: 600; font-variant-numeric: tabular-nums; color: #fff; background: rgba(0, 0, 0, 0.55); border-radius: 999px; backdrop-filter: blur(4px); pointer-events: none; user-select: none; }
 
-  #reset {
-    position: fixed;
-    top: 14px;
-    right: 14px;
-    z-index: 3;
-    display: none;
-    padding: 8px 14px;
-    font: inherit;
-    font-size: 0.9rem;
-    color: #fff;
-    background: rgba(0, 0, 0, 0.55);
-    border: 0;
-    border-radius: 999px;
-    cursor: pointer;
-    backdrop-filter: blur(4px);
-  }
+  #reset { position: fixed; top: 14px; right: 14px; z-index: 3; display: none; padding: 8px 14px; font: inherit; font-size: 0.9rem; color: #fff; background: rgba(0, 0, 0, 0.55); border: 0; border-radius: 999px; cursor: pointer; backdrop-filter: blur(4px); }
   #reset:hover { background: rgba(0, 0, 0, 0.75); }
 
-  /* Big share button */
-  #share {
-    position: fixed;
-    bottom: 28px;
-    left: 50%;
-    transform: translateX(-50%);
-    z-index: 6;
-    padding: 18px 42px;
-    font: inherit;
-    font-size: 1.5rem;
-    font-weight: 800;
-    letter-spacing: 0.02em;
-    color: #fff;
-    background: linear-gradient(135deg, #ff4d8d, #ff9a3c);
-    border: 3px solid #fff;
-    border-radius: 999px;
-    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
-    cursor: pointer;
-    white-space: nowrap;
-    transition: transform 0.15s ease, box-shadow 0.15s ease;
-  }
+  #share { position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%); z-index: 6; padding: 18px 42px; font: inherit; font-size: 1.5rem; font-weight: 800; letter-spacing: 0.02em; color: #fff; background: linear-gradient(135deg, #ff4d8d, #ff9a3c); border: 3px solid #fff; border-radius: 999px; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35); cursor: pointer; white-space: nowrap; transition: transform 0.15s ease, box-shadow 0.15s ease; }
   #share:hover { transform: translateX(-50%) scale(1.06); box-shadow: 0 12px 34px rgba(0, 0, 0, 0.45); }
   #share:active { transform: translateX(-50%) scale(0.97); }
 
-  #toast {
-    position: fixed;
-    bottom: 120px;
-    left: 50%;
-    transform: translateX(-50%);
-    z-index: 7;
-    padding: 10px 18px;
-    font-size: 1rem;
-    font-weight: 600;
-    color: #fff;
-    background: rgba(0, 0, 0, 0.8);
-    border-radius: 12px;
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 0.25s ease;
-    text-align: center;
-  }
+  #toast { position: fixed; bottom: 120px; left: 50%; transform: translateX(-50%); z-index: 7; padding: 10px 18px; font-size: 1rem; font-weight: 600; color: #fff; background: rgba(0, 0, 0, 0.8); border-radius: 12px; opacity: 0; pointer-events: none; transition: opacity 0.25s ease; text-align: center; }
   #toast.show { opacity: 1; }
 
-  #error {
-    position: fixed;
-    top: 60px;
-    left: 50%;
-    transform: translateX(-50%);
-    z-index: 3;
-    display: none;
-    padding: 8px 14px;
-    font-size: 0.85rem;
-    color: #7a1f1f;
-    background: #fde8e8;
-    border-radius: 8px;
-    text-align: center;
-  }
+  #error { position: fixed; top: 130px; left: 50%; transform: translateX(-50%); z-index: 3; display: none; padding: 8px 14px; font-size: 0.85rem; color: #7a1f1f; background: #fde8e8; border-radius: 8px; text-align: center; }
 
-  /* Floating +10 / -10 popup */
-  .delta {
-    position: fixed;
-    z-index: 4;
-    transform: translate(-50%, -50%);
-    font-size: 2.4rem;
-    font-weight: 800;
-    pointer-events: none;
-    user-select: none;
-    text-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
-    animation: float 1.4s ease-out forwards;
-  }
+  .delta { position: fixed; z-index: 4; transform: translate(-50%, -50%); font-size: 2.4rem; font-weight: 800; pointer-events: none; user-select: none; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.5); animation: float 1.4s ease-out forwards; white-space: nowrap; }
   .delta.plus { color: #5dff8a; }
   .delta.minus { color: #ff6b6b; }
+  .delta.big { font-size: 3.2rem; }
+  .delta.danger { color: #ff3b3b; }
+  .delta.huge { font-size: 5.5rem; z-index: 9; }
+  .delta.neutral { color: #fff; }
   @keyframes float {
     0%   { opacity: 0; transform: translate(-50%, -30%) scale(0.8); }
     15%  { opacity: 1; transform: translate(-50%, -50%) scale(1.1); }
     100% { opacity: 0; transform: translate(-50%, -160%) scale(1); }
   }
 
-  /* Swimming fish (good) and sharks (danger) */
-  .fish, .shark, .bat {
-    position: fixed;
-    left: 0;
-    z-index: 5;
-    line-height: 1;
-    user-select: none;
-    will-change: transform;
-  }
+  .fish, .shark, .bat { position: fixed; left: 0; z-index: 5; line-height: 1; user-select: none; will-change: transform; }
   .fish, .bat { pointer-events: none; }
-  .shark {
-    pointer-events: auto;   /* tap the shark to scare it off */
-    cursor: pointer;
-    touch-action: none;
-    filter: drop-shadow(0 0 14px rgba(255, 0, 0, 0.8));
-  }
+  .shark { pointer-events: auto; cursor: pointer; touch-action: none; filter: drop-shadow(0 0 14px rgba(255, 0, 0, 0.8)); }
 
-  /* Bigger / scarier popups */
-  .delta { white-space: nowrap; }
-  .delta.big { font-size: 3.2rem; }
-  .delta.danger { color: #ff3b3b; }
+  #warning { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 8; display: none; max-width: calc(100% - 32px); box-sizing: border-box; padding: 12px 20px; font-size: 1.15rem; font-weight: 800; text-align: center; color: #fff; background: #d60000; border: 3px solid #fff; border-radius: 14px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.4); pointer-events: none; animation: pulse 0.5s ease-in-out infinite alternate; }
+  @keyframes pulse { from { transform: translateX(-50%) scale(1); } to { transform: translateX(-50%) scale(1.06); } }
 
-  /* Shark warning banner */
-  #warning {
-    position: fixed;
-    top: 64px;
-    left: 50%;
-    transform: translateX(-50%);
-    z-index: 8;
-    display: none;
-    max-width: calc(100% - 32px);
-    box-sizing: border-box;
-    padding: 12px 20px;
-    font-size: 1.15rem;
-    font-weight: 800;
-    text-align: center;
-    color: #fff;
-    background: #d60000;
-    border: 3px solid #fff;
-    border-radius: 14px;
-    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.4);
-    pointer-events: none;
-    animation: pulse 0.5s ease-in-out infinite alternate;
-  }
-  @keyframes pulse {
-    from { transform: translateX(-50%) scale(1); }
-    to   { transform: translateX(-50%) scale(1.06); }
-  }
-  #error { top: 130px; }
-
-  /* The VERY LARGE gnome */
-  .gnome {
-    position: fixed;
-    bottom: 0;
-    left: 50%;
-    z-index: 5;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    pointer-events: none;   /* you can still draw straight through him */
-    user-select: none;
-    animation: gnome-visit 3.4s ease-in-out forwards;
-  }
+  .gnome { position: fixed; bottom: 0; left: 50%; z-index: 5; display: flex; flex-direction: column; align-items: center; pointer-events: none; user-select: none; animation: gnome-visit 3.4s ease-in-out forwards; }
   .gnome svg { height: 72vh; max-width: 96vw; width: auto; display: block; filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.45)); }
-  .gnome .bubble {
-    position: relative;
-    margin-bottom: 14px;
-    padding: 10px 28px;
-    font-size: clamp(2rem, 8vw, 4.5rem);
-    font-weight: 800;
-    color: #222;
-    background: #fff;
-    border: 5px solid #222;
-    border-radius: 28px;
-    white-space: nowrap;
-  }
-  .gnome .bubble::after {
-    content: "";
-    position: absolute;
-    left: 50%;
-    bottom: -22px;
-    margin-left: -14px;
-    border: 14px solid transparent;
-    border-top: 18px solid #222;
-    border-bottom: 0;
-  }
+  .gnome .bubble { position: relative; margin-bottom: 14px; padding: 10px 28px; font-size: clamp(2rem, 8vw, 4.5rem); font-weight: 800; color: #222; background: #fff; border: 5px solid #222; border-radius: 28px; white-space: nowrap; }
+  .gnome .bubble::after { content: ""; position: absolute; left: 50%; bottom: -22px; margin-left: -14px; border: 14px solid transparent; border-top: 18px solid #222; border-bottom: 0; }
   @keyframes gnome-visit {
     0%   { transform: translate(-50%, 105%); }
     12%  { transform: translate(-50%, 0); }
     86%  { transform: translate(-50%, 0); }
     100% { transform: translate(-50%, 105%); }
   }
-  .delta.huge { font-size: 5.5rem; z-index: 9; }
-  .delta.neutral { color: #fff; }
 
-  /* Mute button */
-  #mute {
-    position: fixed;
-    top: 58px;
-    left: 14px;
-    z-index: 3;
-    width: 42px;
-    height: 42px;
-    padding: 0;
-    font-size: 1.2rem;
-    line-height: 1;
-    color: #fff;
-    background: rgba(0, 0, 0, 0.55);
-    border: 0;
-    border-radius: 50%;
-    cursor: pointer;
-    backdrop-filter: blur(4px);
-  }
+  #mute { position: fixed; top: 58px; left: 14px; z-index: 3; width: 42px; height: 42px; padding: 0; font-size: 1.2rem; line-height: 1; color: #fff; background: rgba(0, 0, 0, 0.55); border: 0; border-radius: 50%; cursor: pointer; backdrop-filter: blur(4px); }
   #mute:hover { background: rgba(0, 0, 0, 0.75); }
 
-  /* Shop and options buttons */
-  .menu-btn {
-    position: fixed;
-    left: 14px;
-    z-index: 10;
-    padding: 9px 14px;
-    font: inherit;
-    font-size: 0.95rem;
-    font-weight: 600;
-    color: #fff;
-    background: rgba(0, 0, 0, 0.55);
-    border: 0;
-    border-radius: 999px;
-    cursor: pointer;
-    backdrop-filter: blur(4px);
-  }
+  .menu-btn { position: fixed; left: 14px; z-index: 10; padding: 9px 14px; font: inherit; font-size: 0.95rem; font-weight: 600; color: #fff; background: rgba(0, 0, 0, 0.55); border: 0; border-radius: 999px; cursor: pointer; backdrop-filter: blur(4px); }
   .menu-btn:hover { background: rgba(0, 0, 0, 0.75); }
   #shopBtn { top: 108px; }
   #optionsBtn { top: 156px; }
 
-  /* Pop-up panels. No dark backdrop, so you can still tap sharks around them */
-  .panel {
-    position: fixed;
-    top: 206px;
-    left: 14px;
-    z-index: 10;
-    display: none;
-    width: min(320px, calc(100vw - 28px));
-    max-height: calc(100vh - 320px);
-    min-height: 160px;
-    overflow-y: auto;
-    box-sizing: border-box;
-    padding: 14px;
-    color: #fff;
-    background: rgb(20, 20, 30);
-    border: 2px solid #fff;
-    border-radius: 16px;
-    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.4);
-  }
+  .panel { position: fixed; top: 206px; left: 14px; z-index: 10; display: none; width: min(320px, calc(100vw - 28px)); max-height: calc(100vh - 320px); min-height: 160px; overflow-y: auto; box-sizing: border-box; padding: 14px; color: #fff; background: rgb(20, 20, 30); border: 2px solid #fff; border-radius: 16px; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.4); }
   .panel.open { display: block; }
-  .panel-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 10px;
-    font-weight: 800;
-    font-size: 1.1rem;
-  }
-  .close {
-    font: inherit;
-    color: #fff;
-    background: transparent;
-    border: 0;
-    cursor: pointer;
-  }
-  .item {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    width: 100%;
-    margin-top: 8px;
-    padding: 9px 12px;
-    box-sizing: border-box;
-    font: inherit;
-    text-align: left;
-    color: #fff;
-    background: rgba(255, 255, 255, 0.1);
-    border: 2px solid transparent;
-    border-radius: 12px;
-    cursor: pointer;
-  }
+  .panel-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-weight: 800; font-size: 1.1rem; }
+  .close { font: inherit; color: #fff; background: transparent; border: 0; cursor: pointer; }
+  .item { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 8px; padding: 9px 12px; box-sizing: border-box; font: inherit; text-align: left; color: #fff; background: rgba(255, 255, 255, 0.1); border: 2px solid transparent; border-radius: 12px; cursor: pointer; }
   .item:disabled { opacity: 0.45; cursor: default; }
   .item.selected { border-color: #5dff8a; opacity: 1; }
   .item .name { flex: 1; font-weight: 600; }
@@ -402,71 +109,61 @@
 
 <script>
 (() => {
-  // Map image sources, tried in order. Drop your own "world-map.jpg" next to
-  // index.html to use it instead of the hosted copies.
+  // Map image sources, tried in order. Drop your own "world-map.jpg" next to index.html to use it.
   const MAP_SOURCES = [
     "world-map.jpg",
     "https://commons.wikimedia.org/wiki/Special:FilePath/Land_ocean_ice_2048.jpg",
     "https://commons.wikimedia.org/wiki/Special:FilePath/Whole_world_-_land_and_oceans.jpg"
   ];
 
-  // Horse photo sources, tried in order (falls back to a horse emoji if none load).
-  // Drop your own "horse.jpg" next to index.html to use it instead.
+  // Horse photo sources (falls back to a horse emoji). Drop your own "horse.jpg" next to index.html.
   const HORSE_SOURCES = [
     "horse.jpg",
     "https://commons.wikimedia.org/wiki/Special:FilePath/Nokota_Horses_cropped.jpg?width=800"
   ];
 
-  // The special picture. Save the image as "special.jpg" next to index.html.
-  // Discord links are signed and expire, so the Discord URL below is only a
-  // fallback and will stop working once its signature runs out.
+  // The special picture. Save it as "special.jpg" next to index.html.
+  // The Discord URL is signed and will stop working once its signature expires.
   const SPECIAL_SOURCES = [
     "special.jpg",
     "https://cdn.discordapp.com/attachments/1187468570104451274/1400261014934655256/image0.jpg?ex=6b169a71&is=6b1548f1&hm=cebfd2f14b9fa90176c46bdca92321bf0c4eeafbd337c709c33551702df81d42&"
   ];
 
   const MIN_SIZE = 20;          // ignore accidental tiny drags (px)
-  const POINTS = 10;            // points won or lost per square
-  const WIN_CHANCE = 0.5;       // 50% +10, otherwise -10
+  const WIN_CHANCE = 0.5;       // 50% win, otherwise loss (amount depends on the shape)
   const HORSE_CHANCE = 0.35;    // 35% chance a square gets a picture
   const SPECIAL_SHARE = 0.2;    // 1 in 5 of those pictures is the special one...
   const SPECIAL_BONUS = 350;    // ...and it gives +350 points
 
-  // Squares don't last: 90% opacity for the first 10 seconds, then they fade
-  // from 90% to 0% over the final 5 seconds and disappear (15 seconds total).
-  const SQUARE_LIFETIME_MS = 15000;
+  const SQUARE_LIFETIME_MS = 15000;  // 90% opacity, fading out over the final 5 seconds
   const SQUARE_FADE_MS = 5000;
   const SQUARE_OPACITY = 0.9;
-  const FISH_EVERY_MS = 10000;  // a fish appears every 10 seconds
-  const FISH_MIN_PX = 32;       // fish come in random sizes...
-  const FISH_MAX_PX = 112;      // ...between these two
+  const FISH_EVERY_MS = 10000;
+  const FISH_MIN_PX = 32;
+  const FISH_MAX_PX = 112;
   const FISH_BONUS = 100;       // a fish fully inside a square = +100
-  const BATS_EVERY_MS = 30000;  // a swarm of (purely cosmetic) bats every 30 seconds
+  const BATS_EVERY_MS = 30000;  // purely cosmetic
 
-  // Danger: sharks eat your squares!
-  const SHARK_EVERY_MS = 20000;   // a shark shows up every 20 seconds
-  const SHARK_WARNING_MS = 2500;  // warning banner before it arrives
-  const SHARK_PENALTY = 25;       // points lost per square eaten
-  const SHARK_BOUNTY = 25;        // points for tapping a shark to scare it off
+  const SHARK_EVERY_MS = 20000;
+  const SHARK_WARNING_MS = 2500;
+  const SHARK_PENALTY = 25;     // points lost per square eaten
+  const SHARK_BOUNTY = 25;      // points for tapping a shark
 
-  // The gnome visits every 10 seconds: VERY LARGE, says hello, random points
   const GNOME_EVERY_MS = 10000;
   const GNOME_MAX_POINTS = 1000;  // random between -1000 and +1000
   const GNOME_TEXT = "hello bro...";
 
-  // Anti-spam: pressing more than SPAM_MAX_CLICKS times within SPAM_WINDOW_MS
-  // costs points, and the penalty grows the longer you keep it up.
+  // Anti-spam: too many presses within the window costs points, growing the longer you keep it up
   const SPAM_WINDOW_MS = 1000;
-  const SPAM_MAX_CLICKS = 7;      // ~2.5 presses a second is the speed limit
-  const SPAM_PENALTY_STEP = 7;   // 1st spam click -10, 2nd -20, 3rd -30...
+  const SPAM_MAX_CLICKS = 7;
+  const SPAM_PENALTY_STEP = 7;
   const SPAM_PENALTY_CAP = 125;
 
   // Soft cap: past this score, every gain is scaled down logarithmically
   const SOFT_CAP = 75000;
-  const SOFT_CAP_STEEPNESS = 1;   // higher = gains shrink faster
+  const SOFT_CAP_STEEPNESS = 1;
 
-  // ---- shop: shapes and prices (edit these to taste) ----
-  // Heart outline, generated as percentage points for clip-path
+  // ---- shop: shapes and prices ----
   const HEART = "polygon(" + Array.from({ length: 40 }, (_, i) => {
     const t = (i / 40) * Math.PI * 2;
     const x = 16 * Math.pow(Math.sin(t), 3);
@@ -488,6 +185,9 @@
     { id: "heart",    name: "Heart",    price: 2000, clip: HEART }
   ];
 
+  // Order of magnitude per shape: square ±10, circle ±100, triangle ±1,000, ...
+  SHAPES.forEach((s, i) => { s.points = 10 * Math.pow(10, i); });
+
   const stage = document.getElementById("stage");
   const map = document.getElementById("map");
   const hint = document.getElementById("hint");
@@ -500,7 +200,7 @@
   // ---- state ----
   let startX = 0, startY = 0, drawing = false, current = null;
   let mapUrl = null, horseUrl = null, specialUrl = null;
-  let squares = [];                       // persisted squares (DOM elements)
+  let squares = [];
   const startTime = Date.now();
   const stats = {
     score: 0, peak: 0, drawn: 0, wins: 0, losses: 0, horses: 0,
@@ -530,7 +230,7 @@
   loadFirst(HORSE_SOURCES).then(url => (horseUrl = url)).catch(() => { horseUrl = null; });
   loadFirst(SPECIAL_SOURCES).then(url => (specialUrl = url)).catch(() => { specialUrl = null; });
 
-  // ---- sound effects (synthesised with the Web Audio API, so no files needed) ----
+  // ---- sound effects (synthesised with the Web Audio API) ----
   const muteBtn = document.getElementById("mute");
   let audioCtx = null, audioUnlocked = false, muted = false;
   try { muted = localStorage.getItem("muted") === "1"; } catch (_) {}
@@ -621,7 +321,6 @@
     },
     siren() { for (let i = 0; i < 5; i++) tone(i % 2 ? 620 : 880, 0.5, { type: "triangle", vol: 0.18, delay: i * 0.5 }); },
     bats() {
-      // high-pitched squeaks plus wing flutters, spread over the swarm's crossing
       for (let i = 0; i < 16; i++) {
         const f = 3500 + Math.random() * 3000;
         tone(f, 0.05 + Math.random() * 0.06, { to: f * (0.6 + Math.random() * 0.9), vol: 0.04, delay: Math.random() * 3.5 });
@@ -673,8 +372,7 @@
 
   // ---- helpers ----
   function randomColor() {
-    const hue = Math.floor(Math.random() * 360);
-    return `hsl(${hue}, 75%, 50%)`;
+    return `hsl(${Math.floor(Math.random() * 360)}, 75%, 50%)`;
   }
 
   function setSquare(el, x0, y0, x1, y1) {
@@ -689,8 +387,7 @@
     return size;
   }
 
-  // Past SOFT_CAP every gain is multiplied by 1 / (1 + ln(score / SOFT_CAP)):
-  // x1 at 75,000, ~x0.59 at 150,000, ~x0.30 at 750,000, and so on.
+  // Past SOFT_CAP every gain is multiplied by 1 / (1 + ln(score / SOFT_CAP))
   function gainMultiplier(score) {
     if (score <= SOFT_CAP) return 1;
     return 1 / (1 + SOFT_CAP_STEEPNESS * Math.log(score / SOFT_CAP));
@@ -704,12 +401,12 @@
   }
 
   // Adds points and returns the amount actually applied. Gains are scaled down
-  // once you're past the soft cap; losses always hit in full.
+  // past the soft cap; losses always hit in full.
   function updateScore(delta) {
     let applied = delta;
     if (delta > 0) {
       let rest = delta, s = stats.score, total = 0;
-      if (s < SOFT_CAP) {              // the part below the cap counts in full
+      if (s < SOFT_CAP) {
         const free = Math.min(rest, SOFT_CAP - s);
         total += free; rest -= free; s += free;
       }
@@ -733,7 +430,7 @@
   }
 
   function popDelta(delta, x, y) {
-    popText((delta > 0 ? "+" : "−") + Math.abs(delta), delta > 0 ? "plus" : "minus", x, y);
+    popText((delta > 0 ? "+" : "−") + Math.abs(delta).toLocaleString(), delta > 0 ? "plus" : "minus", x, y);
   }
 
   // ---- shop and options menus ----
@@ -741,7 +438,6 @@
   const optionsPanel = document.getElementById("optionsPanel");
   const menuItems = [];
 
-  // Make an element look like the given shape
   function applyShape(el, id) {
     const shape = SHAPES.find(s => s.id === id);
     if (shape.round) {
@@ -761,7 +457,8 @@
   function selectShape(id) {
     selected = id;
     saveShapes();
-    hint.textContent = `Click and drag anywhere to draw a ${id}`;
+    const pts = SHAPES.find(s => s.id === id).points;
+    hint.textContent = `Click and drag anywhere to draw a ${id} (±${pts.toLocaleString()})`;
     renderMenus();
   }
 
@@ -785,7 +482,7 @@
       applyShape(preview, shape.id);
       const name = document.createElement("span");
       name.className = "name";
-      name.textContent = shape.name;
+      name.textContent = `${shape.name} (±${shape.points.toLocaleString()})`;
       const status = document.createElement("span");
       status.className = "status";
       btn.append(preview, name, status);
@@ -833,7 +530,7 @@
   document.getElementById("optionsBtn").addEventListener("click", () => togglePanel(optionsPanel));
   document.querySelectorAll(".panel .close").forEach(b => b.addEventListener("click", closePanels));
 
-  // ---- anti-spam: too many presses in a short time costs points ----
+  // ---- anti-spam ----
   let clickTimes = [], spamStreak = 0;
   function checkSpam(e) {
     const now = performance.now();
@@ -869,7 +566,7 @@
     sq.appendChild(pic);
   }
 
-  // Give a finished square its 15-second lifespan: solid, then a fade, then gone
+  // 15-second lifespan: solid, then a fade, then gone
   function startLifetime(sq) {
     const solid = (SQUARE_LIFETIME_MS - SQUARE_FADE_MS) / SQUARE_LIFETIME_MS;
     sq._life = sq.animate(
@@ -885,7 +582,7 @@
     const i = squares.indexOf(sq);
     if (i !== -1) squares.splice(i, 1);
     sq.remove();
-    if (squares.length === 0 && !current) clearAll(); // nothing left: back to a blank page
+    if (squares.length === 0 && !current) clearAll();
   }
 
   function clearAll() {
@@ -919,6 +616,7 @@
     current.className = "square";
     current.style.background = randomColor();
     applyShape(current, selected);
+    current._shape = selected; // remember which shape this was drawn with
     document.body.appendChild(current);
     setSquare(current, startX, startY, startX, startY);
   });
@@ -941,7 +639,6 @@
       return;
     }
 
-    // Keep the square on screen and fade it to 80% opacity
     squares.push(sq);
     sq.classList.add("done");
     startLifetime(sq);
@@ -949,7 +646,7 @@
 
     // Reveal the world map behind the squares
     mapReady.then(() => {
-      if (squares.length === 0) return; // cleared in the meantime
+      if (squares.length === 0) return;
       if (!mapUrl) {
         errorBox.textContent = "Couldn't load the world map image. Add a world-map.jpg next to index.html.";
         errorBox.style.display = "block";
@@ -959,9 +656,10 @@
       }
     });
 
-    // 50/50: gain or lose points
+    // 50/50: win or lose the shape's point value
     const won = Math.random() < WIN_CHANCE;
-    const delta = won ? POINTS : -POINTS;
+    const base = SHAPES.find(s => s.id === sq._shape).points;
+    const delta = won ? base : -base;
     stats.drawn++;
     if (won) stats.wins++; else stats.losses++;
     const applied = updateScore(delta);
@@ -969,8 +667,7 @@
     popDelta(applied, r.left + r.width / 2, r.top + r.height / 2);
     if (won) sfx.win(); else sfx.lose();
 
-    // Independent 35% chance the square gets a picture. 1 in 5 of those
-    // pictures is the special image (+350); the rest are horses.
+    // Independent 35% chance the square gets a picture; 1 in 5 of those is the special image
     let tag = "";
     if (Math.random() < HORSE_CHANCE) {
       if (specialUrl && Math.random() < SPECIAL_SHARE) {
@@ -998,7 +695,7 @@
     if (squares.length === 0) hint.classList.remove("hidden");
   });
 
-  // Esc closes menus and cancels a drag in progress (it never wipes your finished squares)
+  // Esc closes menus and cancels a drag in progress
   window.addEventListener("keydown", e => {
     if (e.key === "Escape") closePanels();
     if (e.key === "Escape" && drawing && current) {
@@ -1033,8 +730,7 @@
     swimmers.delete(s);
   }
 
-  // Send an emoji swimming across the screen at a random height
-  // opts (all optional): top (px), fromLeft (bool), wiggle (px), delay (ms)
+  // Send an emoji swimming across the screen. opts: top (px), fromLeft (bool), wiggle (px), delay (ms)
   function launch(emoji, sizePx, duration, cls, type, opts = {}) {
     const w = window.innerWidth, h = window.innerHeight;
     const el = document.createElement("div");
@@ -1053,7 +749,7 @@
     const flip = fromLeft ? -1 : 1; // these emoji face left by default
     const frames = [0, 0.25, 0.5, 0.75, 1].map((t, i) => {
       const x = x0 + (x1 - x0) * t;
-      const y = i % 2 === 0 ? -wiggle : wiggle; // wiggle as it swims
+      const y = i % 2 === 0 ? -wiggle : wiggle;
       return { transform: `translate(${x}px, ${y}px) scaleX(${flip})` };
     });
 
@@ -1067,7 +763,6 @@
     return s;
   }
 
-  // One animation-frame loop checks fish-in-box and shark-bites
   function startLoop() {
     if (loopRunning) return;
     loopRunning = true;
@@ -1091,7 +786,6 @@
     if (swimmers.size) requestAnimationFrame(tick); else loopRunning = false;
   }
 
-  // Fish: random size, appears every 10 seconds
   function spawnFish() {
     const size = Math.round(FISH_MIN_PX + Math.random() * (FISH_MAX_PX - FISH_MIN_PX));
     const duration = 5500 + Math.random() * 3500;
@@ -1101,8 +795,7 @@
   }
   setInterval(spawnFish, FISH_EVERY_MS);
 
-  // Bats: a swarm crosses the screen every 30 seconds. Same swimming logic as
-  // the fish, but they never catch, bite or score anything.
+  // Bats: a swarm crosses the screen; they never catch, bite or score anything
   function spawnBats() {
     const count = 8 + Math.floor(Math.random() * 7); // 8-14 bats
     const h = window.innerHeight;
@@ -1183,7 +876,7 @@
     );
     gone.onfinish = () => sq.remove();
 
-    if (squares.length === 0 && !current) clearAll(); // back to a blank page
+    if (squares.length === 0 && !current) clearAll();
   }
 
   function scareShark(s) {
@@ -1202,17 +895,15 @@
     setTimeout(() => removeSwimmer(s), 800);
   }
 
-  // ---- the world won't sit still: the map spins, flips upside down, zooms,
-  //      drifts and shifts colour every few seconds ----
-  const MAP_CHANGE_MS = 4000;  // pick a new pose every 4 seconds
-  const MAP_TWEEN_MS = 2200;   // and glide into it over 2.2 seconds
-  const MAP_MAX_ZOOM = 2.4;    // how far in it can zoom
+  // ---- the world won't sit still: the map spins, flips, zooms, drifts and shifts colour ----
+  const MAP_CHANGE_MS = 4000;
+  const MAP_TWEEN_MS = 2200;
+  const MAP_MAX_ZOOM = 2.4;
 
   const mapState = { rot: 0, zoom: 1, u: 0, v: 0, hue: 0 };
   let mapFrom = { ...mapState }, mapTo = { ...mapState }, mapTweenStart = 0;
 
-  // Smallest scale at which a viewport-sized image, rotated by rotDeg, still covers
-  // the whole viewport. Recomputed every frame so no blank corners ever show.
+  // Smallest scale at which a viewport-sized image, rotated by rotDeg, still covers the viewport
   function mapCoverScale(rotDeg) {
     const w = window.innerWidth, h = window.innerHeight;
     const a = rotDeg * Math.PI / 180;
@@ -1225,13 +916,13 @@
     const kind = Math.floor(Math.random() * 5);
     const dir = Math.random() < 0.5 ? 1 : -1;
     let rot = mapFrom.rot;
-    if (kind === 0) rot += 180;                       // upside down
-    else if (kind === 1) rot += 90 * dir;             // quarter turn
-    else if (kind === 2) rot += 360 * dir;            // full spin
-    else rot += Math.random() * 270 - 135;            // any old angle
+    if (kind === 0) rot += 180;
+    else if (kind === 1) rot += 90 * dir;
+    else if (kind === 2) rot += 360 * dir;
+    else rot += Math.random() * 270 - 135;
 
     const angle = Math.random() * Math.PI * 2;
-    const mag = Math.sqrt(Math.random()) * 0.9;       // how far to drift (0-90% of what's safe)
+    const mag = Math.sqrt(Math.random()) * 0.9;
     mapTo = {
       rot,
       zoom: 1 + Math.random() * (MAP_MAX_ZOOM - 1),
@@ -1258,7 +949,6 @@
     const a = rot * Math.PI / 180;
     const c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a));
     const S = mapCoverScale(rot) * zoom;
-    // how far the image can slide before an edge of it shows
     const xMax = (w / 2) * c + (h / 2) * s, yMax = (w / 2) * s + (h / 2) * c;
     const r = Math.max(0, Math.min(w * S / 2 - xMax, h * S / 2 - yMax));
 
@@ -1275,28 +965,20 @@
   // ---- the gnome ----
   const GNOME_SVG = `
     <svg viewBox="0 0 300 440" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-      <!-- boots -->
       <ellipse cx="108" cy="425" rx="42" ry="16" fill="#5b3a29"/>
       <ellipse cx="192" cy="425" rx="42" ry="16" fill="#5b3a29"/>
-      <!-- tunic -->
       <path d="M58 430 C58 330 90 290 150 290 C210 290 242 330 242 430 Z" fill="#2a6f97"/>
       <rect x="58" y="372" width="184" height="16" fill="#3b2a1c"/>
       <rect x="138" y="368" width="24" height="24" rx="4" fill="#f2c94c"/>
-      <!-- face -->
       <ellipse cx="150" cy="205" rx="68" ry="58" fill="#f1c9a5"/>
-      <!-- beard -->
       <path d="M78 215 C70 300 110 372 150 392 C190 372 230 300 222 215 C200 250 100 250 78 215 Z" fill="#fafafa" stroke="#d9d9d9" stroke-width="3"/>
-      <!-- moustache -->
       <ellipse cx="122" cy="246" rx="34" ry="17" fill="#fafafa" stroke="#d9d9d9" stroke-width="3"/>
       <ellipse cx="178" cy="246" rx="34" ry="17" fill="#fafafa" stroke="#d9d9d9" stroke-width="3"/>
-      <!-- nose -->
       <circle cx="150" cy="226" r="24" fill="#ef8f8f"/>
       <circle cx="142" cy="219" r="6" fill="#f7baba"/>
-      <!-- eyes (half-lidded, very "bro") -->
       <circle cx="118" cy="198" r="8" fill="#1b1b1b"/>
       <circle cx="182" cy="198" r="8" fill="#1b1b1b"/>
       <path d="M102 193 H134 M166 193 H198" stroke="#7a4a2b" stroke-width="7" stroke-linecap="round"/>
-      <!-- hat -->
       <path d="M150 6 C176 70 226 120 248 178 C200 166 100 166 52 178 C74 120 124 70 150 6 Z" fill="#d62828"/>
       <path d="M44 180 C100 160 200 160 256 180 C256 194 244 198 150 198 C56 198 44 194 44 180 Z" fill="#a61c1c"/>
     </svg>`;
@@ -1311,7 +993,7 @@
     // Random integer from -1000 to +1000 (inclusive)
     const delta = Math.floor(Math.random() * (GNOME_MAX_POINTS * 2 + 1)) - GNOME_MAX_POINTS;
     stats.gnomes++;
-    const applied = updateScore(delta); // gains may be scaled down past the soft cap
+    const applied = updateScore(delta);
     stats.gnomePoints += applied;
     sfx.gnome(applied);
 
@@ -1342,12 +1024,12 @@
     const lines = [
       "🌍🟦✨ SCLAMMY WHAMMY ✨🟦🌍",
       "━━━━━━━━━━━━━━━━━━━━",
-      `🏆 Score: ${s.score}  ${mood(s.score)}`,
-      `📈 Peak score: ${s.peak} 🚀`,
+      `🏆 Score: ${s.score.toLocaleString()}  ${mood(s.score)}`,
+      `📈 Peak score: ${s.peak.toLocaleString()} 🚀`,
       `🟦 Squares drawn: ${s.drawn} ✏️🎨`,
       `🛍️ Shapes owned: ${owned.size}/${SHAPES.length} 🔺⭐`,
-      `✅ Wins (+${POINTS}): ${s.wins} 🎉🥳`,
-      `❌ Losses (−${POINTS}): ${s.losses} 😭💔`,
+      `✅ Wins: ${s.wins} 🎉🥳`,
+      `❌ Losses: ${s.losses} 😭💔`,
       `🐴 Horses spotted: ${s.horses} 🏇🌾`,
       `🌟 ULTRA PERRY WADE SPECIAL: ${s.special} (+${SPECIAL_BONUS} each!) 🤩💎`,
       `🐟 Fish seen: ${s.fish} 🌊👀`,
@@ -1372,7 +1054,7 @@
 
     lines.push("");
     if (/^https?:/.test(location.protocol)) {
-      lines.push(`🎲 Can you beat me? 👉 ${location.origin}${location.pathname}`);
+      lines.push(`🎲 TELL YOUR FRIENDS!!!!!!! Can you beat me? 👉 ${location.origin}${location.pathname} sometimes i think that i live outside of god's image.`);
     } else {
       lines.push("🎲 Can you beat me? 👀");
     }
@@ -1385,7 +1067,6 @@
       await navigator.clipboard.writeText(text);
       return true;
     } catch (_) {
-      // Fallback for older browsers / non-secure contexts
       try {
         const ta = document.createElement("textarea");
         ta.value = text;
@@ -1410,5 +1091,7 @@
   });
 })();
 </script>
+<script data-goatcounter="https://danmacleod.goatcounter.com/count"
+        async src="//gc.zgo.at/count.js"></script>
 </body>
 </html>
