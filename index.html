@@ -130,7 +130,8 @@
   ];
 
   const MIN_SIZE = 20;          // ignore accidental tiny drags (px)
-  const WIN_CHANCE = 0.5;       // 50% win, otherwise loss (amount depends on the shape)
+  const WIN_CHANCE_TOP = 0.65;   // square's win chance
+  const WIN_CHANCE_STEP = 0.05;  // lost per tier (square 65 → circle 60 → … → heart 35)
   const HORSE_CHANCE = 0.35;    // 35% chance a square gets a picture
   const SPECIAL_SHARE = 0.2;    // 1 in 5 of those pictures is the special one...
   const SPECIAL_BONUS = 350;    // ...and it gives +350 points
@@ -186,7 +187,10 @@
   ];
 
   // Order of magnitude per shape: square ±10, circle ±100, triangle ±1,000, ...
-  SHAPES.forEach((s, i) => { s.points = 10 * Math.pow(10, i); });
+  SHAPES.forEach((s, i) => {
+    s.points = 10 * Math.pow(10, i);
+    s.winChance = WIN_CHANCE_TOP - i * WIN_CHANCE_STEP;
+  });
 
   const stage = document.getElementById("stage");
   const map = document.getElementById("map");
@@ -657,8 +661,10 @@
     });
 
     // 50/50: win or lose the shape's point value
-    const won = Math.random() < WIN_CHANCE;
-    const base = SHAPES.find(s => s.id === sq._shape).points;
+    // per-shape odds: win or lose the shape's point value
+    const shape = SHAPES.find(s => s.id === sq._shape);
+    const won = Math.random() < shape.winChance;
+    const base = shape.points;
     const delta = won ? base : -base;
     stats.drawn++;
     if (won) stats.wins++; else stats.losses++;
