@@ -14,6 +14,7 @@
 
   .square { position: fixed; box-sizing: border-box; border: 2px solid rgba(0, 0, 0, 0.35); opacity: 1; transition: opacity 0.8s ease; z-index: 1; pointer-events: none; }
   .square.done { opacity: 0.9; }
+  .square.flash { filter: grayscale(1) brightness(0.45) sepia(1) hue-rotate(-35deg) saturate(8); }
 
   .horse { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background-size: cover; background-position: center; line-height: 1; }
 
@@ -21,6 +22,11 @@
   #hint.hidden { opacity: 0; }
 
   #score { position: fixed; top: 14px; left: 14px; z-index: 3; padding: 8px 14px; font-size: 1rem; font-weight: 600; font-variant-numeric: tabular-nums; color: #fff; background: rgba(0, 0, 0, 0.55); border-radius: 999px; backdrop-filter: blur(4px); pointer-events: none; user-select: none; }
+
+  #ultra { position: fixed; top: 62px; left: 50%; transform: translateX(-50%); z-index: 3; display: none; max-width: calc(100% - 28px); box-sizing: border-box; padding: 8px 16px; font-size: 0.95rem; font-weight: 800; color: #3a2a00; background: linear-gradient(135deg, #ffe066, #ffb703); border: 2px solid #fff; border-radius: 999px; pointer-events: none; white-space: nowrap; user-select: none; }
+
+  #evilText { position: fixed; inset: 0; z-index: 9; display: none; align-items: center; justify-content: center; pointer-events: none; user-select: none; text-align: center; font-size: clamp(3.5rem, 18vw, 11rem); font-weight: 900; color: #ff0000; text-shadow: 0 0 24px #000, 0 0 60px #a00; animation: evilpulse 0.5s ease-in-out infinite alternate; }
+  @keyframes evilpulse { from { transform: scale(1) rotate(-2deg); } to { transform: scale(1.12) rotate(2deg); } }
 
   #reset { position: fixed; top: 14px; right: 14px; z-index: 3; display: none; padding: 8px 14px; font: inherit; font-size: 0.9rem; color: #fff; background: rgba(0, 0, 0, 0.55); border: 0; border-radius: 999px; cursor: pointer; backdrop-filter: blur(4px); }
   #reset:hover { background: rgba(0, 0, 0, 0.75); }
@@ -89,6 +95,8 @@
   <div id="map"></div>
   <div id="stage"></div>
   <div id="score">Score: 0</div>
+  <div id="ultra"></div>
+  <div id="evilText">EVIL MODE</div>
   <button id="mute" type="button" aria-label="Mute sound">🔊</button>
   <button id="shopBtn" class="menu-btn" type="button">🛒 Shop</button>
   <button id="optionsBtn" class="menu-btn" type="button">⚙️ Options</button>
@@ -129,6 +137,9 @@
     "https://cdn.discordapp.com/attachments/1187468570104451274/1400261014934655256/image0.jpg?ex=6b169a71&is=6b1548f1&hm=cebfd2f14b9fa90176c46bdca92321bf0c4eeafbd337c709c33551702df81d42&"
   ];
 
+  // The DAN CARRIGAN ULTRA SPECIAL picture. Save it as "special2.jpg" next to index.html.
+  const ULTRA_SOURCES = ["special2.jpg"];
+
   const MIN_SIZE = 20;          // ignore accidental tiny drags (px)
   const WIN_CHANCE_TOP = 0.65;   // square's win chance
   const WIN_CHANCE_STEP = 0.05;  // lost per tier (square 65 → circle 60 → … → heart 35)
@@ -136,13 +147,21 @@
   const SPECIAL_SHARE = 0.2;    // 1 in 5 of those pictures is the special one...
   const SPECIAL_BONUS = 350;    // ...and it gives +350 points
 
+  const ULTRA_CHANCE = 0.05;    // 5% of shapes hold the ULTRA SPECIAL picture
+  const ULTRA_MULT = 10;        // 10x win points...
+  const ULTRA_SHAPES = 10;      // ...for the next 10 shapes drawn
+
+  const EVIL_STREAK = 3;            // negative shapes in a row
+  const EVIL_DURATION_MS = 10000;
+  const EVIL_FLASH_MS = 1000;
+
   const SQUARE_LIFETIME_MS = 15000;  // 90% opacity, fading out over the final 5 seconds
   const SQUARE_FADE_MS = 5000;
   const SQUARE_OPACITY = 0.9;
   const FISH_EVERY_MS = 10000;
   const FISH_MIN_PX = 32;
   const FISH_MAX_PX = 112;
-  const FISH_BONUS = 100;       // a fish fully inside a square = +100
+  const FISH_BONUS = 100;       // base fish value; scaled by the catching shape (square = 100, circle = 1,000, ...)
   const BATS_EVERY_MS = 30000;  // purely cosmetic
 
   const SHARK_EVERY_MS = 20000;
@@ -200,17 +219,24 @@
   const scoreEl = document.getElementById("score");
   const shareBtn = document.getElementById("share");
   const toast = document.getElementById("toast");
+  const ultraEl = document.getElementById("ultra");
+  const evilEl = document.getElementById("evilText");
 
   // ---- state ----
   let startX = 0, startY = 0, drawing = false, current = null;
-  let mapUrl = null, horseUrl = null, specialUrl = null;
+  let mapUrl = null, horseUrl = null, specialUrl = null, ultraUrl = null;
   let squares = [];
   const startTime = Date.now();
   const stats = {
     score: 0, peak: 0, drawn: 0, wins: 0, losses: 0, horses: 0,
     fish: 0, fishCaught: 0, squaresLost: 0, sharksScared: 0,
-    gnomes: 0, gnomePoints: 0, special: 0, spamHits: 0, spamLost: 0, history: []
+    gnomes: 0, gnomePoints: 0, special: 0, ultra: 0, ultraBoosts: 0, evil: 0,
+    spamHits: 0, spamLost: 0, history: []
   };
+
+  const ultra = { left: 0 };
+  let negStreak = 0;
+  const evil = { on: false, phase: false, timer: null, end: null };
 
   // Bought shapes and the one in use are remembered between visits
   let owned = new Set(["square"]), selected = "square";
@@ -233,6 +259,7 @@
   const mapReady = loadFirst(MAP_SOURCES).then(url => (mapUrl = url)).catch(() => { mapUrl = null; });
   loadFirst(HORSE_SOURCES).then(url => (horseUrl = url)).catch(() => { horseUrl = null; });
   loadFirst(SPECIAL_SOURCES).then(url => (specialUrl = url)).catch(() => { specialUrl = null; });
+  loadFirst(ULTRA_SOURCES).then(url => (ultraUrl = url)).catch(() => { ultraUrl = null; });
 
   // ---- sound effects (synthesised with the Web Audio API) ----
   const muteBtn = document.getElementById("mute");
@@ -297,7 +324,7 @@
     try {
       speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(text);
-      u.pitch = 0.1;  // deep gnome voice
+      u.pitch = 0.1;  // deep voice
       u.rate = 0.6;
       speechSynthesis.speak(u);
     } catch (_) {}
@@ -362,6 +389,20 @@
     share() {
       tone(880, 0.12, { type: "triangle", vol: 0.2 });
       tone(1174.66, 0.3, { type: "triangle", vol: 0.2, delay: 0.12 });
+    },
+    evilStart() {
+      speak("evil mode");
+      tone(49, 10, { to: 41, type: "sawtooth", vol: 0.12 });        // low drone
+      tone(69.3, 10, { to: 58, type: "sawtooth", vol: 0.08 });      // tritone drone
+      tone(55, 1.5, { to: 28, type: "square", vol: 0.25 });         // boom
+      noise(1.5, 0.35, 0, 200, 0.5);
+      tone(1800, 0.9, { to: 500, type: "sawtooth", vol: 0.07, delay: 0.2 }); // screech
+    },
+    evilPulse() {
+      tone(65, 0.35, { to: 38, type: "square", vol: 0.22 });        // heartbeat thud
+      tone(932, 0.3, { to: 880, type: "sawtooth", vol: 0.05 });
+      tone(987, 0.3, { to: 830, type: "sawtooth", vol: 0.05 });     // dissonant stab
+      noise(0.2, 0.18, 0, 400, 0.8);
     }
   };
 
@@ -570,6 +611,50 @@
     sq.appendChild(pic);
   }
 
+  function addUltra(sq, size) {
+    const pic = document.createElement("div");
+    pic.className = "horse";
+    if (ultraUrl) {
+      pic.style.backgroundImage = `url("${ultraUrl}")`;
+    } else {
+      pic.style.fontSize = Math.round(size * 0.6) + "px";
+      pic.textContent = "👑";
+    }
+    sq.appendChild(pic);
+  }
+
+  function renderUltra() {
+    ultraEl.style.display = ultra.left > 0 ? "block" : "none";
+    ultraEl.textContent = `👑 DAN CARRIGAN ULTRA SPECIAL ×${ULTRA_MULT} · ${ultra.left} left`;
+  }
+
+  // ---- EVIL MODE ----
+  function startEvil() {
+    negStreak = 0;
+    evil.on = true;
+    evil.phase = false;
+    stats.evil++;
+    evilEl.style.display = "flex";
+    sfx.evilStart();
+    const pulse = () => {
+      evil.phase = !evil.phase;
+      squares.forEach(s => s.classList.toggle("flash", evil.phase));
+      sfx.evilPulse();
+    };
+    pulse();
+    evil.timer = setInterval(pulse, EVIL_FLASH_MS);
+    evil.end = setTimeout(endEvil, EVIL_DURATION_MS);
+  }
+
+  function endEvil() {
+    clearInterval(evil.timer);
+    clearTimeout(evil.end);
+    evil.on = false;
+    evil.phase = false;
+    evilEl.style.display = "none";
+    squares.forEach(s => s.classList.remove("flash"));
+  }
+
   // 15-second lifespan: solid, then a fade, then gone
   function startLifetime(sq) {
     const solid = (SQUARE_LIFETIME_MS - SQUARE_FADE_MS) / SQUARE_LIFETIME_MS;
@@ -660,29 +745,47 @@
       }
     });
 
-    // 50/50: win or lose the shape's point value
     // per-shape odds: win or lose the shape's point value
     const shape = SHAPES.find(s => s.id === sq._shape);
     const won = Math.random() < shape.winChance;
+
+    // ULTRA boost covers this shape if it's one of the next 10 after an ultra find
+    const boosted = ultra.left > 0;
+    if (boosted) { ultra.left--; stats.ultraBoosts++; renderUltra(); }
+
     const base = shape.points;
-    const delta = won ? base : -base;
+    const delta = won ? base * (boosted ? ULTRA_MULT : 1) : -base;
     stats.drawn++;
     if (won) stats.wins++; else stats.losses++;
     const applied = updateScore(delta);
     const r = sq.getBoundingClientRect();
-    popDelta(applied, r.left + r.width / 2, r.top + r.height / 2);
+    const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    popDelta(applied, cx, cy);
     if (won) sfx.win(); else sfx.lose();
 
-    // Independent 35% chance the square gets a picture; 1 in 5 of those is the special image
+    // 3 losses in a row => EVIL MODE (streak is ignored while it's active)
+    if (won) negStreak = 0;
+    else if (!evil.on && ++negStreak >= EVIL_STREAK) startEvil();
+    if (evil.on && evil.phase) sq.classList.add("flash");
+
+    // 5% ULTRA SPECIAL; otherwise an independent 35% chance for a picture
     let tag = "";
-    if (Math.random() < HORSE_CHANCE) {
+    if (Math.random() < ULTRA_CHANCE) {
+      tag = "👑";
+      stats.ultra++;
+      addUltra(sq, size);
+      ultra.left = ULTRA_SHAPES;   // applies to the NEXT 10 shapes
+      renderUltra();
+      setTimeout(() => sfx.special(), 400);
+      popText("👑 DAN CARRIGAN ULTRA SPECIAL 👑", "plus big", cx, cy - 60);
+    } else if (Math.random() < HORSE_CHANCE) {
       if (specialUrl && Math.random() < SPECIAL_SHARE) {
         tag = "⭐";
         stats.special++;
         addSpecial(sq, specialUrl);
         const bonus = updateScore(SPECIAL_BONUS);
         setTimeout(() => sfx.special(), 400);
-        popText(`🌟 +${bonus}`, "plus big", r.left + r.width / 2, r.top + r.height / 2 - 60);
+        popText(`🌟 +${bonus}`, "plus big", cx, cy - 60);
       } else {
         tag = "🐴";
         stats.horses++;
@@ -781,7 +884,7 @@
       const r = shrink(s.el.getBoundingClientRect(), s.type === "fish" ? 0.15 : 0.2);
       if (s.type === "fish") {
         for (const sq of squares) {
-          if (inside(r, sq.getBoundingClientRect())) { catchFish(s, r); break; }
+          if (inside(r, sq.getBoundingClientRect())) { catchFish(s, r, sq); break; }
         }
       } else {
         for (const sq of squares.slice()) {
@@ -822,14 +925,15 @@
   }
   setInterval(spawnBats, BATS_EVERY_MS);
 
-  // Fully inside a square => caught!
-  function catchFish(s, r) {
+  // Fully inside a square => caught! Worth FISH_BONUS scaled by the catching shape's tier
+  function catchFish(s, r, sq) {
     s.done = true;
     s.anim.pause();
     stats.fishCaught++;
-    const bonus = updateScore(FISH_BONUS);
+    const fishShape = SHAPES.find(x => x.id === sq._shape) || SHAPES[0];
+    const bonus = updateScore(FISH_BONUS * fishShape.points / 10);
     sfx.coin();
-    popText(`🎣 +${bonus}`, "plus big", (r.left + r.right) / 2, (r.top + r.bottom) / 2);
+    popText(`🎣 +${bonus.toLocaleString()}`, "plus big", (r.left + r.right) / 2, (r.top + r.bottom) / 2);
     s.el.textContent = "🐟✨";
     s.el.style.transition = "opacity 0.5s ease 0.5s";
     s.el.style.opacity = "0";
@@ -1038,8 +1142,10 @@
       `❌ Losses: ${s.losses} 😭💔`,
       `🐴 Horses spotted: ${s.horses} 🏇🌾`,
       `🌟 ULTRA PERRY WADE SPECIAL: ${s.special} (+${SPECIAL_BONUS} each!) 🤩💎`,
+      `👑 DAN CARRIGAN ULTRA SPECIAL: ${s.ultra} found, ${s.ultraBoosts} shapes boosted (×${ULTRA_MULT}!) 🤯💎`,
+      `😈 EVIL MODES triggered: ${s.evil} 🔥🩸`,
       `🐟 Fish seen: ${s.fish} 🌊👀`,
-      `🎣 Fish caught in boxes: ${s.fishCaught} (+${FISH_BONUS} each!) 💰🤑`,
+      `🎣 Fish caught in boxes: ${s.fishCaught} (scales with shape!) 💰🤑`,
       `🦈 Squares eaten by sharks: ${s.squaresLost} 😱🍽️`,
       `😤 Sharks scared off: ${s.sharksScared} 💪🛡️`,
       `🧙 Gnome visits: ${s.gnomes} 🍄 (net ${s.gnomePoints >= 0 ? "+" : "−"}${Math.abs(s.gnomePoints)} pts) 🎰🎲`,
@@ -1052,7 +1158,7 @@
 
     if (s.history.length) {
       const recent = s.history.slice(-30);
-      lines.push("", "🗺️ My squares (🟩 win · 🟥 loss · 🐴 horse · ⭐ special · 🦈 chomped):");
+      lines.push("", "🗺️ My squares (🟩 win · 🟥 loss · 🐴 horse · ⭐ special · 👑 ultra · 🦈 chomped):");
       for (let i = 0; i < recent.length; i += 10) {
         lines.push(recent.slice(i, i + 10).join(""));
       }
