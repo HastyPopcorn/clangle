@@ -264,27 +264,30 @@
   const TREE_START_SCALE = 0.35;
   const APPLE_MULT = 3;
 
-  // Levels: reached at a score milestone and kept for the rest of the visit.
+  const LEVEL_MIN_MS = 5 * 60 * 1000;
+
+  // Levels need BOTH the score milestone and LEVEL_MIN_MS of play on the level before,
+  // so a lucky heart or an apple can't skip ahead. Once reached, a level is kept.
   // Level 1 uses MAP_SOURCES. "paint" is shown if no image can be loaded.
   const commons = (file, width = 1920) =>
     `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(file).replace(/'/g, "%27")}?width=${width}`;
   const LEVELS = [
     { name: "Earth", icon: "🌍", at: 0 },
-    { name: "The Moon", icon: "🌙", at: 250, paint: "radial-gradient(circle, #cfcfcf, #4a4a4a)",
+    { name: "The Moon", icon: "🌙", at: 500_000, paint: "radial-gradient(circle, #cfcfcf, #4a4a4a)",
       sources: [commons("Solarsystemscope texture 2k moon.jpg"), commons("Moon texture.jpg")] },
-    { name: "Mars", icon: "🔴", at: 1000, paint: "radial-gradient(circle, #e0784a, #6b2410)",
+    { name: "Mars", icon: "🔴", at: 5_000_000, paint: "radial-gradient(circle, #e0784a, #6b2410)",
       sources: [commons("Solarsystemscope texture 2k mars.jpg")] },
-    { name: "Venus", icon: "🟡", at: 5000, paint: "radial-gradient(circle, #ffd27a, #8a4b0f)",
+    { name: "Venus", icon: "🟡", at: 50_000_000, paint: "radial-gradient(circle, #ffd27a, #8a4b0f)",
       sources: [commons("Solarsystemscope texture 2k venus surface.jpg"), commons("Venus globe.jpg")] },
-    { name: "Mercury", icon: "🪨", at: 20000, paint: "radial-gradient(circle, #b9aea3, #3f3933)",
+    { name: "Mercury", icon: "🪨", at: 250_000_000, paint: "radial-gradient(circle, #b9aea3, #3f3933)",
       sources: [commons("Mercury - complete mono basemap 2500mpp equirectangular.png"), commons("Mercury in true color.jpg", 960)] },
-    { name: "Jupiter", icon: "🟠", at: 75000, paint: "repeating-linear-gradient(#d9b38c 0 8%, #a8704a 8% 14%, #efe0c8 14% 20%)",
+    { name: "Jupiter", icon: "🟠", at: 1_000_000_000, paint: "repeating-linear-gradient(#d9b38c 0 8%, #a8704a 8% 14%, #efe0c8 14% 20%)",
       sources: [commons("Solarsystemscope texture 2k jupiter.jpg")] },
-    { name: "Saturn", icon: "🪐", at: 250000, paint: "repeating-linear-gradient(#e8d29a 0 10%, #bfa066 10% 18%)",
+    { name: "Saturn", icon: "🪐", at: 5_000_000_000, paint: "repeating-linear-gradient(#e8d29a 0 10%, #bfa066 10% 18%)",
       sources: [commons("Solarsystemscope texture 8k saturn.jpg"), commons("Saturn during Equinox.jpg")] },
-    { name: "Neptune", icon: "🔵", at: 1000000, paint: "radial-gradient(circle, #6ea8ff, #10256b)",
+    { name: "Neptune", icon: "🔵", at: 20_000_000_000, paint: "radial-gradient(circle, #6ea8ff, #10256b)",
       sources: [commons("Neptune Voyager2 color calibrated.png", 960), commons("Neptune Full.jpg")] },
-    { name: "The Sun", icon: "☀️", at: 5000000, paint: "radial-gradient(circle, #fff3a0, #ff7a00 45%, #5a0d00)",
+    { name: "The Sun", icon: "☀️", at: 80_000_000_000, paint: "radial-gradient(circle, #fff3a0, #ff7a00 45%, #5a0d00)",
       sources: [commons("The Sun by the Atmospheric Imaging Assembly of NASA's Solar Dynamics Observatory - 20100819.jpg")] }
   ];
 
@@ -352,6 +355,7 @@
   };
 
   let level = 0;             // index into LEVELS
+  let levelAge = 0;          // play time spent on this level (ms)
   let goblinHolding = null;  // set to the stolen amount while a goblin has your points
 
   const ultra = { left: 0 };
@@ -609,8 +613,12 @@
 
   function renderLevel() {
     const next = LEVELS[level + 1];
-    levelEl.innerHTML = `${LEVELS[level].icon} Level ${level + 1}: ${LEVELS[level].name}` +
-      `<small>${next ? `Next at ${next.at.toLocaleString()}` : "Top level!"}</small>`;
+    const left = Math.ceil(Math.max(0, LEVEL_MIN_MS - levelAge) / 1000);
+    const wait = left ? `⏳ ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}` : "⏳ ready";
+    const html = `${LEVELS[level].icon} Level ${level + 1}: ${LEVELS[level].name}` +
+      (next ? `<small>Next: ${next.at.toLocaleString()} pts</small><small>${wait}</small>`
+            : "<small>Top level!</small>");
+    if (levelEl.innerHTML !== html) levelEl.innerHTML = html;
   }
 
   function loadLevel(i) {
@@ -631,10 +639,10 @@
   }
 
   function checkLevel() {
-    let reached = level;
-    while (LEVELS[reached + 1] && stats.score >= LEVELS[reached + 1].at) reached++;
-    if (reached === level) return;
-    level = reached;
+    const next = LEVELS[level + 1];
+    if (!next || levelAge < LEVEL_MIN_MS || goblinHolding !== null || stats.score < next.at) return;
+    level++;          // one level at a time
+    levelAge = 0;
     loadLevel(level);
     loadLevel(level + 1); // fetch the next map ahead of time
     errorBox.style.display = "none";
@@ -1625,7 +1633,11 @@
     const now = performance.now();
     const dt = Math.min(1000, now - treeLast); // time away from the game doesn't count
     treeLast = now;
-    if (document.hidden || treeAge >= TREE_GROW_MS) return;
+    if (document.hidden) return;
+    levelAge += dt;     // the level timer shares the tree's play-time clock
+    renderLevel();
+    checkLevel();
+    if (treeAge >= TREE_GROW_MS) return;
     treeAge = Math.min(TREE_GROW_MS, treeAge + dt);
     renderTree();
     if (treeAge >= TREE_GROW_MS) {
