@@ -91,9 +91,23 @@
   .item .name { flex: 1; font-weight: 600; }
   .item .status { font-size: 0.85rem; font-variant-numeric: tabular-nums; }
   .preview { width: 30px; height: 30px; flex: none; background: #ffcf3c; }
+
+  #epilepsy { width: min(440px, calc(100vw - 32px)); max-height: calc(100vh - 32px); box-sizing: border-box; overflow-y: auto; padding: 24px; text-align: center; color: #fff; background: rgb(20, 20, 30); border: 3px solid #ffb703; border-radius: 18px; }
+  #epilepsy::backdrop { background: #000; }
+  #epilepsy h2 { margin: 0 0 12px; font-size: 1.35rem; }
+  #epilepsy p { margin: 0 0 14px; line-height: 1.45; }
+  #epilepsy button { display: block; width: 100%; margin-top: 10px; padding: 14px; font: inherit; font-weight: 800; color: #fff; background: transparent; border: 2px solid #fff; border-radius: 999px; cursor: pointer; }
+  #epilepsy #evilOff { color: #06210f; background: #5dff8a; border-color: #5dff8a; }
 </style>
 </head>
 <body>
+  <dialog id="epilepsy" aria-labelledby="epilepsyTitle">
+    <h2 id="epilepsyTitle">⚠️ Epilepsy warning</h2>
+    <p>This game has an <strong>Evil Mode</strong> with rapidly flashing red shapes. It starts after 3 losses in a row and lasts 10 seconds.</p>
+    <p>Flashing images can trigger seizures in people with photosensitive epilepsy. If you or anyone watching could be affected, turn it off.</p>
+    <button id="evilOff" type="button" autofocus>Turn Evil Mode OFF</button>
+    <button id="evilOn" type="button">Keep Evil Mode ON</button>
+  </dialog>
   <div id="map"></div>
   <div id="stage"></div>
   <div id="score">Score: 0</div>
@@ -155,7 +169,7 @@
 
   const EVIL_STREAK = 3;            // negative shapes in a row
   const EVIL_DURATION_MS = 10000;
-  const EVIL_FLASH_MS = 250;
+  const EVIL_FLASH_MS = 150;
 
   const SQUARE_LIFETIME_MS = 15000;  // 90% opacity, fading out over the final 5 seconds
   const SQUARE_FADE_MS = 5000;
@@ -237,7 +251,8 @@
   let startX = 0, startY = 0, drawing = false, current = null;
   let mapUrl = null, horseUrl = null, specialUrl = null, ultraUrl = null;
   let squares = [];
-  const startTime = Date.now();
+  let startTime = Date.now();
+  let started = false, evilAllowed = false; // set by the epilepsy warning screen
   const stats = {
     score: 0, peak: 0, drawn: 0, wins: 0, losses: 0, horses: 0,
     fish: 0, fishCaught: 0, squaresLost: 0, sharksScared: 0,
@@ -797,7 +812,7 @@
 
     // 3 losses in a row => EVIL MODE (streak is ignored while it's active)
     if (won) negStreak = 0;
-    else if (!evil.on && ++negStreak >= EVIL_STREAK) startEvil();
+    else if (evilAllowed && !evil.on && ++negStreak >= EVIL_STREAK) startEvil();
     if (evil.on && evil.phase) sq.classList.add("flash");
 
     // 5% ULTRA SPECIAL; otherwise an independent 35% chance for a picture
@@ -934,7 +949,6 @@
     stats.fish++;
     sfx.fishSpawn();
   }
-  setInterval(spawnFish, FISH_EVERY_MS);
 
   // Bats: a swarm crosses the screen; they never catch, bite or score anything
   function spawnBats() {
@@ -955,7 +969,6 @@
     }
     sfx.bats();
   }
-  setInterval(spawnBats, BATS_EVERY_MS);
 
   // Fully inside a square => caught! Worth FISH_BONUS scaled by the catching shape's tier
   function catchFish(s, r, sq) {
@@ -984,7 +997,6 @@
       if (squares.length > 0) spawnShark();
     }, SHARK_WARNING_MS);
   }
-  setInterval(sharkWarning, SHARK_EVERY_MS);
 
   function spawnShark() {
     const size = Math.round(90 + Math.random() * 40);
@@ -1127,7 +1139,6 @@
     }
     requestAnimationFrame(fly);
   }
-  setInterval(spawnDragon, DRAGON_EVERY_MS);
 
   // ---- the world won't sit still: the map spins, flips, zooms, drifts and shifts colour ----
   const MAP_CHANGE_MS = 4000;
@@ -1248,7 +1259,27 @@
       scheduleGnome();
     }, randomInt(GNOME_MIN_DELAY_MS, GNOME_MAX_DELAY_MS));
   }
-  scheduleGnome();
+
+  // ---- start: epilepsy warning first, then the game ----
+  const epilepsy = document.getElementById("epilepsy");
+
+  function begin(allowEvil) {
+    if (started) return;
+    started = true;
+    evilAllowed = allowEvil;
+    startTime = Date.now();
+    setInterval(spawnFish, FISH_EVERY_MS);
+    setInterval(spawnBats, BATS_EVERY_MS);
+    setInterval(sharkWarning, SHARK_EVERY_MS);
+    setInterval(spawnDragon, DRAGON_EVERY_MS);
+    scheduleGnome();
+    epilepsy.close();
+  }
+
+  document.getElementById("evilOff").addEventListener("click", () => { ensureAudio(); begin(false); });
+  document.getElementById("evilOn").addEventListener("click", () => { ensureAudio(); begin(true); });
+  epilepsy.addEventListener("close", () => begin(false)); // dismissing with Esc means OFF
+  epilepsy.showModal();
 
   // ---- share ----
   function formatTime(ms) {
