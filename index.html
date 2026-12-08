@@ -98,6 +98,44 @@
   #epilepsy p { margin: 0 0 14px; line-height: 1.45; }
   #epilepsy button { display: block; width: 100%; margin-top: 10px; padding: 14px; font: inherit; font-weight: 800; color: #fff; background: transparent; border: 2px solid #fff; border-radius: 999px; cursor: pointer; }
   #epilepsy #evilOff { color: #06210f; background: #5dff8a; border-color: #5dff8a; }
+
+  /* levels */
+  #level { position: fixed; top: 204px; left: 14px; z-index: 3; padding: 7px 12px; font-size: 0.85rem; font-weight: 700; color: #fff; background: rgba(0, 0, 0, 0.55); border-radius: 12px; pointer-events: none; user-select: none; line-height: 1.35; }
+  #level small { display: block; font-weight: 500; opacity: 0.8; }
+  #credit { position: fixed; bottom: 4px; left: 0; right: 0; z-index: 2; display: none; font-size: min(0.65rem, 2.6vw); white-space: nowrap; text-align: center; color: #fff; text-shadow: 0 0 4px #000; pointer-events: none; user-select: none; }
+  #hint.on-map { color: #fff; text-shadow: 0 1px 6px #000; }
+  .levelup { position: fixed; inset: 0; z-index: 11; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; pointer-events: none; user-select: none; color: #fff; background: radial-gradient(circle, rgba(255, 214, 90, 0.55), rgba(0, 0, 0, 0) 65%); animation: levelfade 3s ease forwards; }
+  .levelup b { font-size: clamp(2.6rem, 12vw, 7rem); font-weight: 900; text-shadow: 0 0 18px #000, 0 0 36px #ffb703; animation: levelpop 0.7s cubic-bezier(0.2, 1.8, 0.4, 1); }
+  .levelup span { font-size: clamp(1.3rem, 6vw, 2.8rem); font-weight: 800; text-shadow: 0 0 12px #000; }
+  .ring { position: fixed; left: 50%; top: 50%; width: 80px; height: 80px; margin: -40px; z-index: 11; border: 6px solid #ffe066; border-radius: 50%; pointer-events: none; }
+  .confetti { position: fixed; left: 50%; top: 50%; z-index: 11; width: 10px; height: 16px; pointer-events: none; }
+  @keyframes levelfade { 0% { opacity: 0; } 8% { opacity: 1; } 75% { opacity: 1; } 100% { opacity: 0; } }
+  @keyframes levelpop { from { transform: scale(0.2) rotate(-8deg); } to { transform: scale(1) rotate(0); } }
+
+  /* goblin */
+  .goblin { position: fixed; left: 0; top: 0; z-index: 12; width: clamp(68px, 19vw, 104px); aspect-ratio: 5 / 6; cursor: pointer; touch-action: none; user-select: none; will-change: transform; filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.45)); }
+  .goblin::before { content: ""; position: absolute; inset: -14px; }  /* bigger tap target */
+  .goblin svg { width: 100%; height: 100%; display: block; overflow: visible; }
+  .goblin .leg { transform-box: fill-box; transform-origin: 50% 0; animation: run 0.28s ease-in-out infinite alternate; }
+  .goblin .leg.b { animation-direction: alternate-reverse; }
+  .goblin .sad, .goblin .tear { display: none; }
+  .goblin.crying .happy { display: none; }
+  .goblin.crying .sad, .goblin.crying .tear { display: inline; }
+  .goblin.crying .leg { animation: none; }
+  .goblin.crying svg { animation: sob 0.24s ease-in-out infinite alternate; }
+  .goblin .tear { animation: tear 0.6s ease-in infinite; }
+  .goblin .tear.b { animation-delay: 0.3s; }
+  .loot { position: absolute; left: 50%; top: 62%; transform: translateX(-50%); padding: 4px 10px; font-size: 0.85rem; font-weight: 800; white-space: nowrap; color: #3a2a00; background: #ffd23f; border: 2px solid #fff; border-radius: 999px; }
+  @keyframes run { from { transform: rotate(32deg); } to { transform: rotate(-32deg); } }
+  @keyframes sob { from { transform: rotate(-4deg); } to { transform: rotate(4deg); } }
+  @keyframes tear { from { transform: translateY(0); opacity: 1; } to { transform: translateY(40px); opacity: 0; } }
+
+  /* tree of life */
+  #tree { position: fixed; right: 8px; bottom: 126px; z-index: 3; width: min(clamp(120px, 34vw, 220px), 36vh); aspect-ratio: 1 / 1.1; pointer-events: none; user-select: none; }
+  #tree svg { width: 100%; height: 100%; display: block; overflow: visible; transform-origin: 50% 100%; transition: transform 0.6s ease; filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.35)); }
+  #treeLabel { position: absolute; left: 50%; top: 100%; transform: translateX(-50%); margin-top: -4px; padding: 2px 8px; font-size: 0.72rem; font-weight: 700; white-space: nowrap; color: #fff; background: rgba(0, 0, 0, 0.55); border-radius: 999px; }
+  #apple { position: absolute; left: 62%; top: 38%; display: none; width: 56px; height: 56px; padding: 0; font-size: 40px; line-height: 1; background: radial-gradient(circle, rgba(255, 235, 120, 0.95), rgba(255, 235, 120, 0) 70%); border: 0; border-radius: 50%; cursor: pointer; pointer-events: auto; touch-action: manipulation; animation: applebob 0.7s ease-in-out infinite alternate; }
+  @keyframes applebob { from { transform: translate(-50%, -50%) scale(1); } to { transform: translate(-50%, -50%) scale(1.18); } }
 </style>
 </head>
 <body>
@@ -130,6 +168,22 @@
   <div id="warning">⚠️🦈 SHARK INCOMING! Tap it to scare it off! 🦈⚠️</div>
   <div id="toast"></div>
   <button id="share" type="button">📤 Share my score 🎉</button>
+  <div id="level"></div>
+  <div id="credit">Maps: Solar System Scope (CC BY 4.0) and NASA, via Wikimedia Commons</div>
+  <div id="tree">
+    <svg viewBox="0 0 200 220" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <path d="M86 218 C94 180 94 150 88 118 L112 118 C106 150 106 180 114 218 Z" fill="#7a4a2b"/>
+      <path d="M96 150 L62 112 M104 140 L142 104" stroke="#7a4a2b" stroke-width="9" stroke-linecap="round"/>
+      <g fill="#2f9e44">
+        <circle cx="58" cy="100" r="42"/><circle cx="142" cy="96" r="44"/><circle cx="100" cy="58" r="52"/><circle cx="100" cy="108" r="40"/>
+      </g>
+      <g fill="#69db7c" opacity="0.7">
+        <circle cx="80" cy="46" r="18"/><circle cx="140" cy="80" r="14"/><circle cx="52" cy="90" r="13"/><circle cx="106" cy="94" r="11"/>
+      </g>
+    </svg>
+    <button id="apple" type="button" aria-label="Pick the golden apple: triples your score">🍎</button>
+    <div id="treeLabel">🌳 Tree of Life</div>
+  </div>
 
 <script>
 (() => {
@@ -182,10 +236,12 @@
 
   const SHARK_EVERY_MS = 20000;
   const SHARK_WARNING_MS = 2500;
-  const SHARK_PENALTY = 25;     // points lost per square eaten
-  const SHARK_BOUNTY = 25;      // points for tapping a shark
+  const SHARK_PENALTY = 25;     // base loss per shape eaten; scaled by that shape (square = 25, circle = 250, ...)
+  const SHARK_BOUNTY_MIN = 25;  // tapping a shark pays at least this...
+  const SHARK_BOUNTY_SHARE = 0.05; // ...or 5% of your current score, if that's more
 
-  const DRAGON_EVERY_MS = 14000;
+  const DRAGON_MIN_DELAY_MS = 5000;    // next dragon arrives after a random 5 seconds...
+  const DRAGON_MAX_DELAY_MS = 120000;  // ...to 2 minutes
   const DRAGON_FLIGHT_MS = 7000;
   const DRAGON_BONUS = 5;        // per shape touched, scaled by that shape (square = 5, circle = 50, ...)
   const DRAGON_MIN_SCALE = 5;
@@ -197,6 +253,40 @@
   const GNOME_MAX_POINTS = 10000;     // a random 10 to 10,000 points
   const SCARY_GNOME_CHANCE = 0.5;
   const GNOME_TEXT = "hello bro...";
+
+  const GOBLIN_MIN_DELAY_MS = 10000;   // next goblin arrives after a random 10...
+  const GOBLIN_MAX_DELAY_MS = 400000;  // ...to 400 seconds
+  const GOBLIN_APPROACH_MS = 2000;
+  const GOBLIN_GRAB_MS = 700;
+  const GOBLIN_ESCAPE_MS = 3800;       // how long you get to catch him on the way out
+
+  const TREE_GROW_MS = 4 * 60 * 1000;  // play time needed for an apple
+  const TREE_START_SCALE = 0.35;
+  const APPLE_MULT = 3;
+
+  // Levels: reached at a score milestone and kept for the rest of the visit.
+  // Level 1 uses MAP_SOURCES. "paint" is shown if no image can be loaded.
+  const commons = (file, width = 1920) =>
+    `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(file).replace(/'/g, "%27")}?width=${width}`;
+  const LEVELS = [
+    { name: "Earth", icon: "🌍", at: 0 },
+    { name: "The Moon", icon: "🌙", at: 250, paint: "radial-gradient(circle, #cfcfcf, #4a4a4a)",
+      sources: [commons("Solarsystemscope texture 2k moon.jpg"), commons("Moon texture.jpg")] },
+    { name: "Mars", icon: "🔴", at: 1000, paint: "radial-gradient(circle, #e0784a, #6b2410)",
+      sources: [commons("Solarsystemscope texture 2k mars.jpg")] },
+    { name: "Venus", icon: "🟡", at: 5000, paint: "radial-gradient(circle, #ffd27a, #8a4b0f)",
+      sources: [commons("Solarsystemscope texture 2k venus surface.jpg"), commons("Venus globe.jpg")] },
+    { name: "Mercury", icon: "🪨", at: 20000, paint: "radial-gradient(circle, #b9aea3, #3f3933)",
+      sources: [commons("Mercury - complete mono basemap 2500mpp equirectangular.png"), commons("Mercury in true color.jpg", 960)] },
+    { name: "Jupiter", icon: "🟠", at: 75000, paint: "repeating-linear-gradient(#d9b38c 0 8%, #a8704a 8% 14%, #efe0c8 14% 20%)",
+      sources: [commons("Solarsystemscope texture 2k jupiter.jpg")] },
+    { name: "Saturn", icon: "🪐", at: 250000, paint: "repeating-linear-gradient(#e8d29a 0 10%, #bfa066 10% 18%)",
+      sources: [commons("Solarsystemscope texture 8k saturn.jpg"), commons("Saturn during Equinox.jpg")] },
+    { name: "Neptune", icon: "🔵", at: 1000000, paint: "radial-gradient(circle, #6ea8ff, #10256b)",
+      sources: [commons("Neptune Voyager2 color calibrated.png", 960), commons("Neptune Full.jpg")] },
+    { name: "The Sun", icon: "☀️", at: 5000000, paint: "radial-gradient(circle, #fff3a0, #ff7a00 45%, #5a0d00)",
+      sources: [commons("The Sun by the Atmospheric Imaging Assembly of NASA's Solar Dynamics Observatory - 20100819.jpg")] }
+  ];
 
   // Anti-spam: too many presses within the window costs points, growing the longer you keep it up
   const SPAM_WINDOW_MS = 1000;
@@ -257,8 +347,12 @@
     score: 0, peak: 0, drawn: 0, wins: 0, losses: 0, horses: 0,
     fish: 0, fishCaught: 0, squaresLost: 0, sharksScared: 0,
     gnomes: 0, gnomePoints: 0, special: 0, ultra: 0, ultraBoosts: 0, evil: 0,
-    spamHits: 0, spamLost: 0, dragons: 0, dragonTouches: 0, dragonPoints: 0, history: []
+    spamHits: 0, spamLost: 0, dragons: 0, dragonTouches: 0, dragonPoints: 0,
+    goblins: 0, goblinsCaught: 0, goblinThefts: 0, apples: 0, history: []
   };
+
+  let level = 0;             // index into LEVELS
+  let goblinHolding = null;  // set to the stolen amount while a goblin has your points
 
   const ultra = { left: 0 };
   let negStreak = 0;
@@ -429,6 +523,22 @@
       [1318.5, 1760, 2093].forEach((f, i) => tone(f, 0.1, { type: "triangle", vol: 0.16, delay: i * 0.05 }));
     },
     clear() { noise(0.35, 0.2, 0, 1500, 0.5); },
+    levelUp() {
+      noise(0.6, 0.18, 0, 1800, 0.4);
+      [392, 523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, 0.2, { type: "square", vol: 0.11, delay: i * 0.1 }));
+      [523.25, 659.25, 783.99, 1046.5].forEach(f => tone(f, 0.9, { type: "triangle", vol: 0.12, delay: 0.55 }));
+    },
+    goblinArrive() {
+      [700, 950, 600, 1100].forEach((f, i) => tone(f, 0.09, { to: f * 1.4, type: "square", vol: 0.09, delay: i * 0.1 }));
+    },
+    goblinSteal() {
+      for (let i = 0; i < 6; i++) tone(i % 2 ? 520 : 780, 0.1, { type: "sawtooth", vol: 0.09, delay: i * 0.09 });
+    },
+    goblinCry() {
+      for (let i = 0; i < 4; i++) tone(820 - i * 40, 0.38, { to: 380, type: "triangle", vol: 0.2, delay: i * 0.45 });
+    },
+    goblinGone() { [330, 247, 165].forEach((f, i) => tone(f, 0.3, { type: "sawtooth", vol: 0.14, delay: i * 0.2 })); },
+    appleReady() { [880, 1108.73, 1318.51].forEach((f, i) => tone(f, 0.3, { vol: 0.15, delay: i * 0.14 })); },
     spam() {
       tone(150, 0.18, { to: 90, type: "square", vol: 0.12 });
       tone(150, 0.18, { to: 90, type: "square", vol: 0.12, delay: 0.2 });
@@ -487,14 +597,96 @@
 
   function renderScore() {
     const m = gainMultiplier(stats.score);
-    scoreEl.textContent = "Score: " + stats.score.toLocaleString() +
-      (m < 1 ? `  📉 gains ×${m.toFixed(2)}` : "");
+    scoreEl.textContent = goblinHolding !== null ? "Score: 😱" :
+      "Score: " + stats.score.toLocaleString() + (m < 1 ? `  📉 gains ×${m.toFixed(2)}` : "");
     renderMenus(); // keep "can I afford it?" up to date
+    checkLevel();
+  }
+
+  // ---- levels ----
+  const levelEl = document.getElementById("level");
+  const creditEl = document.getElementById("credit");
+
+  function renderLevel() {
+    const next = LEVELS[level + 1];
+    levelEl.innerHTML = `${LEVELS[level].icon} Level ${level + 1}: ${LEVELS[level].name}` +
+      `<small>${next ? `Next at ${next.at.toLocaleString()}` : "Top level!"}</small>`;
+  }
+
+  function loadLevel(i) {
+    const lv = LEVELS[i];
+    if (!lv || !lv.sources || lv.loading) return;
+    lv.loading = loadFirst(lv.sources)
+      .then(url => { lv.url = url; if (level === i) paintMap(); })
+      .catch(() => { lv.loading = null; }); // try again later
+  }
+
+  function paintMap() {
+    const lv = LEVELS[level];
+    if (level === 0) {
+      if (mapUrl) map.style.backgroundImage = `url("${mapUrl}")`;
+    } else {
+      map.style.backgroundImage = lv.url ? `url("${lv.url}")` : lv.paint;
+    }
+  }
+
+  function checkLevel() {
+    let reached = level;
+    while (LEVELS[reached + 1] && stats.score >= LEVELS[reached + 1].at) reached++;
+    if (reached === level) return;
+    level = reached;
+    loadLevel(level);
+    loadLevel(level + 1); // fetch the next map ahead of time
+    errorBox.style.display = "none";
+    paintMap();
+    map.classList.add("visible");
+    hint.classList.add("on-map");
+    creditEl.style.display = "block";
+    renderLevel();
+    celebrate();
+  }
+
+  const reducedMotion = () => window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  function celebrate() {
+    const lv = LEVELS[level];
+    document.querySelectorAll(".levelup").forEach(el => el.remove());
+    const banner = document.createElement("div");
+    banner.className = "levelup";
+    banner.innerHTML = `<b>LEVEL ${level + 1}!</b><span>${lv.icon} Welcome to ${lv.name} ${lv.icon}</span>`;
+    document.body.appendChild(banner);
+    setTimeout(() => banner.remove(), 3000);
+    sfx.levelUp();
+    if (reducedMotion()) return;
+
+    const burst = (cls, frames, opts, style) => {
+      const el = document.createElement("div");
+      el.className = cls;
+      Object.assign(el.style, style);
+      document.body.appendChild(el);
+      el.animate(frames, { fill: "both", ...opts }).onfinish = () => el.remove();
+    };
+    for (let i = 0; i < 3; i++) {
+      burst("ring", [{ transform: "scale(0.2)", opacity: 1 }, { transform: "scale(14)", opacity: 0 }],
+        { duration: 1200, delay: i * 220, easing: "ease-out" });
+    }
+    const reach = Math.max(window.innerWidth, window.innerHeight) * 0.55;
+    for (let i = 0; i < 70; i++) {
+      const a = Math.random() * Math.PI * 2, d = reach * (0.35 + Math.random() * 0.65);
+      const x = Math.cos(a) * d, y = Math.sin(a) * d;
+      burst("confetti",
+        [{ transform: "translate(0, 0) rotate(0deg)", opacity: 1 },
+         { transform: `translate(${x}px, ${y}px) rotate(${Math.random() * 720}deg)`, opacity: 1, offset: 0.6 },
+         { transform: `translate(${x}px, ${y + 160}px) rotate(${Math.random() * 1080}deg)`, opacity: 0 }],
+        { duration: 1600 + Math.random() * 900, easing: "ease-out" },
+        { background: `hsl(${Math.random() * 360}, 90%, 60%)` });
+    }
   }
 
   // Adds points and returns the amount actually applied. Gains are scaled down
   // past the soft cap; losses always hit in full.
   function updateScore(delta) {
+    if (goblinHolding !== null) return 0; // frozen until the goblin is caught or gets away
     let applied = delta;
     if (delta > 0) {
       let rest = delta, s = stats.score, total = 0;
@@ -512,6 +704,10 @@
   }
 
   function popText(text, cls, x, y) {
+    if (goblinHolding !== null && /[+−]0(?![\d,.])/.test(text)) {
+      text = "🔒 Catch the goblin!";
+      cls = "neutral";
+    }
     const el = document.createElement("div");
     el.className = "delta " + cls;
     el.textContent = text;
@@ -555,7 +751,7 @@
   }
 
   function buyShape(shape) {
-    if (owned.has(shape.id) || stats.score < shape.price) return;
+    if (goblinHolding !== null || owned.has(shape.id) || stats.score < shape.price) return;
     owned.add(shape.id);
     selectShape(shape.id);       // start using it straight away
     updateScore(-shape.price);
@@ -594,7 +790,7 @@
       const using = selected === shape.id;
       btn.classList.toggle("selected", using);
       if (kind === "shop") {
-        btn.disabled = have || stats.score < shape.price;
+        btn.disabled = have || goblinHolding !== null || stats.score < shape.price;
         status.textContent = have ? "✅ Owned" : `${shape.price.toLocaleString()} pts`;
       } else {
         btn.disabled = !have;
@@ -630,6 +826,7 @@
     clickTimes.push(now);
     if (clickTimes.length <= SPAM_MAX_CLICKS) { spamStreak = 0; return; }
 
+    if (goblinHolding !== null) return;
     spamStreak++;
     const penalty = Math.min(SPAM_PENALTY_CAP, SPAM_PENALTY_STEP * spamStreak);
     updateScore(-penalty);
@@ -724,7 +921,7 @@
   function clearAll() {
     squares.forEach(s => { if (s._life) s._life.cancel(); s.remove(); });
     squares = [];
-    map.classList.remove("visible");
+    if (level === 0) map.classList.remove("visible"); // later levels stay on screen
     resetBtn.style.display = "none";
     errorBox.style.display = "none";
     hint.classList.remove("hidden");
@@ -782,12 +979,12 @@
 
     // Reveal the world map behind the squares
     mapReady.then(() => {
-      if (squares.length === 0) return;
+      if (squares.length === 0 || level > 0) return;
       if (!mapUrl) {
         errorBox.textContent = "Couldn't load the world map image. Add a world-map.jpg next to index.html.";
         errorBox.style.display = "block";
       } else {
-        map.style.backgroundImage = `url("${mapUrl}")`;
+        paintMap();
         map.classList.add("visible");
       }
     });
@@ -1016,9 +1213,10 @@
     const r = sq.getBoundingClientRect();
     stats.squaresLost++;
     stats.history.push("🦈");
-    updateScore(-SHARK_PENALTY);
+    const eaten = SHAPES.find(x => x.id === sq._shape) || SHAPES[0];
+    const penalty = -updateScore(-SHARK_PENALTY * eaten.points / 10) || 0;
     sfx.chomp();
-    popText(`🦈 CHOMP! −${SHARK_PENALTY}`, "danger", r.left + r.width / 2, r.top + r.height / 2);
+    popText(`🦈 CHOMP! −${penalty.toLocaleString()}`, "danger", r.left + r.width / 2, r.top + r.height / 2);
 
     // carry on from however faded the square already is, and stop its lifespan timer
     const cur = parseFloat(getComputedStyle(sq).opacity) || SQUARE_OPACITY;
@@ -1039,10 +1237,10 @@
     s.anim.pause();
     s.el.style.pointerEvents = "none";
     stats.sharksScared++;
-    const bounty = updateScore(SHARK_BOUNTY);
+    const bounty = updateScore(Math.max(SHARK_BOUNTY_MIN, Math.round(stats.score * SHARK_BOUNTY_SHARE)));
     sfx.scare();
     const r = s.el.getBoundingClientRect();
-    popText(`😤 Scared it off! +${bounty}`, "plus", r.left + r.width / 2, r.top + r.height / 2);
+    popText(`😤 Scared it off! +${bounty.toLocaleString()}`, "plus", r.left + r.width / 2, r.top + r.height / 2);
     s.el.textContent = "💨";
     s.el.style.transition = "opacity 0.5s ease 0.2s";
     s.el.style.opacity = "0";
@@ -1059,8 +1257,23 @@
       (3 * p1 - p0 - 3 * p2 + p3) * t * t * t);
   }
 
+  // Desktop keeps the 96px base. Phones and tablets shrink it so that even at its
+  // biggest the dragon is only about 38% of the screen's shorter side (before padding and tilt).
+  function dragonFontPx(w, h) {
+    const short = Math.min(w, h);
+    const touch = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+    if (!touch && short >= 500) return 96;
+    return Math.min(96, short * 0.38 / DRAGON_MAX_SCALE);
+  }
+
+  // A fresh random wait after every visit
+  function scheduleDragon() {
+    setTimeout(spawnDragon, randomInt(DRAGON_MIN_DELAY_MS, DRAGON_MAX_DELAY_MS));
+  }
+
   function spawnDragon() {
-    if (dragonActive || document.hidden) return;
+    if (document.hidden) return scheduleDragon();
+    if (dragonActive) return;
     dragonActive = true;
     stats.dragons++;
 
@@ -1069,19 +1282,21 @@
     const randY = () => h * (0.1 + Math.random() * 0.8);
     // in from one side, alternate high and low dives across the screen, out the other side
     const high = Math.random() < 0.5;
-    const points = [{ x: -250, y: randY() }];
+    const edge = Math.min(250, w * 0.3); // closer entry point on narrow screens
+    const points = [{ x: -edge, y: randY() }];
     for (let i = 0; i < 5; i++) {
       points.push({
         x: w * (0.1 + 0.2 * i + (Math.random() - 0.5) * 0.25),
         y: h * ((i % 2 === 0) === high ? 0.12 + Math.random() * 0.2 : 0.68 + Math.random() * 0.2)
       });
     }
-    points.push({ x: w + 250, y: randY() });
+    points.push({ x: w + edge, y: randY() });
     if (!fromLeft) points.forEach(p => (p.x = w - p.x));
 
     const el = document.createElement("div");
     el.className = "dragon";
     el.textContent = "🐉";
+    el.style.fontSize = dragonFontPx(w, h) + "px";
     document.body.appendChild(el);
     const halfW = el.offsetWidth / 2, halfH = el.offsetHeight / 2;
 
@@ -1096,6 +1311,7 @@
       if (elapsed >= DRAGON_FLIGHT_MS) {
         el.remove();
         dragonActive = false;
+        scheduleDragon();
         return;
       }
 
@@ -1260,6 +1476,185 @@
     }, randomInt(GNOME_MIN_DELAY_MS, GNOME_MAX_DELAY_MS));
   }
 
+  // ---- the goblin: runs to the score, grabs your points and legs it ----
+  const goblinSvg = `
+    <svg viewBox="0 0 100 120" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <rect class="leg a" x="34" y="88" width="11" height="30" rx="5" fill="#4f7a28"/>
+      <rect class="leg b" x="55" y="88" width="11" height="30" rx="5" fill="#4f7a28"/>
+      <path d="M28 96 L34 58 H66 L72 96 L62 90 L50 98 L38 90 Z" fill="#7a4a2b"/>
+      <path d="M34 66 L14 84 M66 66 L86 84" stroke="#6fa83a" stroke-width="9" stroke-linecap="round"/>
+      <path d="M26 30 L-4 14 L24 52 Z M74 30 L104 14 L76 52 Z" fill="#6fa83a"/>
+      <ellipse cx="50" cy="40" rx="30" ry="28" fill="#82bf45"/>
+      <circle cx="38" cy="35" r="8" fill="#ffe45c"/><circle cx="62" cy="35" r="8" fill="#ffe45c"/>
+      <circle cx="39" cy="36" r="3.5" fill="#111"/><circle cx="61" cy="36" r="3.5" fill="#111"/>
+      <path d="M46 40 L50 52 L56 47 Z" fill="#5d932f"/>
+      <g class="happy">
+        <path d="M28 23 L46 29 M72 23 L54 29" stroke="#2f4a14" stroke-width="4" stroke-linecap="round"/>
+        <path d="M33 53 Q50 70 67 53 Z" fill="#3a1010"/>
+        <path d="M39 55 l3 6 3 -4 M55 57 l3 4 3 -6" fill="#fff"/>
+      </g>
+      <g class="sad">
+        <path d="M28 29 L46 22 M72 29 L54 22" stroke="#2f4a14" stroke-width="4" stroke-linecap="round"/>
+        <ellipse cx="50" cy="60" rx="11" ry="7" fill="#3a1010"/>
+      </g>
+      <path class="tear a" d="M32 42 q-7 11 0 13 q7 -2 0 -13 Z" fill="#59c3ff"/>
+      <path class="tear b" d="M68 42 q-7 11 0 13 q7 -2 0 -13 Z" fill="#59c3ff"/>
+    </svg>`;
+
+  function scheduleGoblin() {
+    setTimeout(spawnGoblin, randomInt(GOBLIN_MIN_DELAY_MS, GOBLIN_MAX_DELAY_MS));
+  }
+
+  function spawnGoblin() {
+    // nothing to steal, or nobody watching: try again later
+    if (document.hidden || stats.score <= 0) return scheduleGoblin();
+    stats.goblins++;
+
+    const el = document.createElement("div");
+    el.className = "goblin";
+    el.setAttribute("role", "button");
+    el.setAttribute("aria-label", "Catch the goblin");
+    el.innerHTML = goblinSvg;
+    document.body.appendChild(el);
+
+    const w = window.innerWidth, h = window.innerHeight;
+    const gw = el.offsetWidth, gh = el.offsetHeight;
+    const counter = scoreEl.getBoundingClientRect();
+    const start = { x: w + gw, y: h * (0.25 + Math.random() * 0.4) };
+    const grabAt = { x: Math.max(0, counter.left + counter.width / 2 - gw / 2), y: counter.top };
+    const exit = Math.random() < 0.5
+      ? { x: w + gw, y: h * (0.35 + Math.random() * 0.4) }
+      : { x: w * (0.35 + Math.random() * 0.5), y: h + gh };
+
+    // Time is added up frame by frame, so switching tabs pauses him instead of letting him escape
+    let t = 0, last = null, grabbed = false, over = false, loot = null;
+    let x = start.x, y = start.y;
+    el.style.transform = `translate(${x}px, ${y}px)`;
+    sfx.goblinArrive();
+    showToast("👺 A goblin is after your points! Tap him!");
+
+    function leave() {
+      el.remove();
+      scheduleGoblin();
+    }
+
+    function step(now) {
+      if (over) return;
+      if (last !== null) t += Math.min(50, now - last);
+      last = now;
+
+      let from = start, to = grabAt, k = t / GOBLIN_APPROACH_MS;
+      if (t >= GOBLIN_APPROACH_MS) {
+        if (!grabbed) {
+          grabbed = true;
+          if (stats.score > 0) {
+            goblinHolding = stats.score;
+            loot = document.createElement("div");
+            loot.className = "loot";
+            loot.textContent = "💰 " + goblinHolding.toLocaleString();
+            el.appendChild(loot);
+            renderScore();
+            sfx.goblinSteal();
+          }
+        }
+        from = grabAt; to = exit;
+        k = Math.max(0, t - GOBLIN_APPROACH_MS - GOBLIN_GRAB_MS) / GOBLIN_ESCAPE_MS;
+      }
+
+      if (k >= 1 && grabbed) { // made it off screen
+        over = true;
+        if (goblinHolding !== null) {
+          goblinHolding = null;
+          stats.goblinThefts++;
+          stats.score = 0;
+          renderScore();
+          sfx.goblinGone();
+          popText("👺 YOUR POINTS ARE GONE!", "danger big", w / 2, h / 2);
+        }
+        return leave();
+      }
+
+      k = Math.min(1, k);
+      x = from.x + (to.x - from.x) * k;
+      y = from.y + (to.y - from.y) * k;
+      const bob = Math.abs(Math.sin(t / 90)) * 9;
+      el.style.transform = `translate(${x}px, ${y - bob}px)`;
+      requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+
+    el.addEventListener("pointerdown", e => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (over) return;
+      over = true;
+      ensureAudio();
+      stats.goblinsCaught++;
+      goblinHolding = null; // the score was never changed, so it's exactly where it was
+      renderScore();
+      if (loot) loot.remove();
+      el.classList.add("crying");
+      el.style.pointerEvents = "none";
+      // keep him fully on screen while he cries
+      x = Math.min(Math.max(8, x), window.innerWidth - gw - 8);
+      y = Math.min(Math.max(8, y), window.innerHeight - gh - 8);
+      el.style.transform = `translate(${x}px, ${y}px)`;
+      sfx.goblinCry();
+      popText("😭 WAAAH! Points saved!", "plus", Math.min(Math.max(150, x + gw / 2), window.innerWidth - 150), y + gh + 24);
+      el.style.transition = "opacity 0.6s ease 1.9s";
+      el.style.opacity = "0";
+      setTimeout(leave, 2600);
+    });
+  }
+
+  // ---- the tree of life: grows with play time, then offers an apple ----
+  const treeSvg = document.querySelector("#tree svg");
+  const treeLabel = document.getElementById("treeLabel");
+  const apple = document.getElementById("apple");
+  let treeAge = 0, treeLast = 0;
+
+  function renderTree() {
+    const k = Math.min(1, treeAge / TREE_GROW_MS);
+    treeSvg.style.transform = `scale(${TREE_START_SCALE + (1 - TREE_START_SCALE) * k})`;
+    const left = Math.ceil((TREE_GROW_MS - treeAge) / 1000);
+    treeLabel.textContent = k >= 1 ? "🍎 Pick the apple!" :
+      `🌳 Apple in ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
+  }
+
+  function growTree() {
+    const now = performance.now();
+    const dt = Math.min(1000, now - treeLast); // time away from the game doesn't count
+    treeLast = now;
+    if (document.hidden || treeAge >= TREE_GROW_MS) return;
+    treeAge = Math.min(TREE_GROW_MS, treeAge + dt);
+    renderTree();
+    if (treeAge >= TREE_GROW_MS) {
+      apple.style.display = "block";
+      sfx.appleReady();
+      showToast("🍎 The Tree of Life grew an apple!");
+    }
+  }
+
+  apple.addEventListener("click", () => {
+    ensureAudio();
+    if (goblinHolding !== null) return showToast("👺 Catch the goblin first!");
+    if (stats.score <= 0) return showToast("🍎 Get some points first. The apple will wait!");
+    apple.style.display = "none";
+    stats.apples++;
+    const before = stats.score;
+    stats.score *= APPLE_MULT; // a true triple: the soft cap doesn't apply
+    if (stats.score > stats.peak) stats.peak = stats.score;
+    renderScore();
+    sfx.special();
+    popText(`🍎 ×${APPLE_MULT}! +${(stats.score - before).toLocaleString()}`, "plus big", window.innerWidth / 2, window.innerHeight * 0.4);
+    treeAge = 0;
+    renderTree();
+  });
+
+  renderLevel();
+  renderTree();
+  loadLevel(1);
+
   // ---- start: epilepsy warning first, then the game ----
   const epilepsy = document.getElementById("epilepsy");
 
@@ -1271,8 +1666,11 @@
     setInterval(spawnFish, FISH_EVERY_MS);
     setInterval(spawnBats, BATS_EVERY_MS);
     setInterval(sharkWarning, SHARK_EVERY_MS);
-    setInterval(spawnDragon, DRAGON_EVERY_MS);
+    scheduleDragon();
     scheduleGnome();
+    scheduleGoblin();
+    treeLast = performance.now();
+    setInterval(growTree, 250);
     epilepsy.close();
   }
 
@@ -1304,6 +1702,7 @@
       "━━━━━━━━━━━━━━━━━━━━",
       `🏆 Score: ${s.score.toLocaleString()}  ${mood(s.score)}`,
       `📈 Peak score: ${s.peak.toLocaleString()} 🚀`,
+      `🚀 Level ${level + 1}: ${LEVELS[level].name} ${LEVELS[level].icon}`,
       `🟦 Shapes drawn: ${s.drawn} ✏️🎨`,
       `🛍️ Shapes owned: ${owned.size}/${SHAPES.length} 🔺⭐`,
       `✅ Wins: ${s.wins} 🎉🥳`,
@@ -1318,6 +1717,8 @@
       `😤 Sharks scared off: ${s.sharksScared} 💪🛡️`,
       `🧙 Gnome visits: ${s.gnomes} 🍄 (net ${s.gnomePoints >= 0 ? "+" : "−"}${Math.abs(s.gnomePoints)} pts) 🎰🎲`,
       `🐉 Dragon visits: ${s.dragons}, shapes touched: ${s.dragonTouches} (+${s.dragonPoints.toLocaleString()} pts) 🔥✨`,
+      `👺 Goblins: ${s.goblins} seen, ${s.goblinsCaught} caught, ${s.goblinThefts} got away with it 💰😭`,
+      `🍎 Apples of life picked: ${s.apples} 🌳✨`,
       `🖱️ Spam clicks punished: ${s.spamHits} (−${s.spamLost} pts) 🚫😤`,
       ...(gainMultiplier(s.score) < 1
         ? [`📉 Gains now ×${gainMultiplier(s.score).toFixed(2)} (past ${SOFT_CAP.toLocaleString()}!) 🧗🏔️`]
