@@ -113,6 +113,9 @@
   @keyframes levelfade { 0% { opacity: 0; } 8% { opacity: 1; } 75% { opacity: 1; } 100% { opacity: 0; } }
   @keyframes levelpop { from { transform: scale(0.2) rotate(-8deg); } to { transform: scale(1) rotate(0); } }
 
+  #stopwatch { position: fixed; left: 14px; bottom: 106px; z-index: 3; padding: 7px 12px; font-size: 0.95rem; font-weight: 700; font-variant-numeric: tabular-nums; color: #fff; background: rgba(0, 0, 0, 0.55); border-radius: 999px; pointer-events: none; user-select: none; }
+  @media (max-height: 500px) { #stopwatch { left: 200px; } } /* clear of the level box on short screens */
+
   /* goblin */
   .goblin { position: fixed; left: 0; top: 0; z-index: 12; width: clamp(68px, 19vw, 104px); aspect-ratio: 5 / 6; cursor: pointer; touch-action: none; user-select: none; will-change: transform; filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.45)); }
   .goblin::before { content: ""; position: absolute; inset: -14px; }  /* bigger tap target */
@@ -170,6 +173,7 @@
   <div id="toast"></div>
   <button id="share" type="button">📤 Share my score 🎉</button>
   <div id="level"></div>
+  <div id="stopwatch" role="timer" aria-label="Total play time">⏱️ 0:00</div>
   <div id="credit">Maps: Solar System Scope (CC BY 4.0) and NASA, via Wikimedia Commons</div>
   <div id="tree">
     <svg viewBox="0 0 200 220" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -312,7 +316,7 @@
   const SPAM_PENALTY_CAP = 125;
 
   // Soft cap: past this score, every gain is scaled down logarithmically
-  const SOFT_CAP = 1000000000;
+  const SOFT_CAP = 75000;
   const SOFT_CAP_STEEPNESS = 1;
 
   // ---- shop: shapes and prices ----
@@ -358,7 +362,7 @@
   let startX = 0, startY = 0, drawing = false, current = null;
   let mapUrl = null, horseUrl = null, specialUrl = null, ultraUrl = null;
   let squares = [];
-  let startTime = Date.now();
+  let playTime = 0; // ms with the game on screen (drives the stopwatch)
   let started = false, evilAllowed = false; // set by the epilepsy warning screen
   const stats = {
     score: 0, peak: 0, drawn: 0, wins: 0, losses: 0, horses: 0,
@@ -377,13 +381,10 @@
   let negStreak = 0;
   const evil = { on: false, phase: false, timer: null, end: null };
 
-  // Bought shapes and the one in use are remembered between visits
-  let owned = new Set(["square"]), selected = "square";
-  try {
-    const saved = JSON.parse(localStorage.getItem("shapes"));
-    SHAPES.forEach(s => { if (saved.owned.includes(s.id)) owned.add(s.id); });
-    if (owned.has(saved.selected)) selected = saved.selected;
-  } catch (_) {}
+  // Every visit starts fresh: only the square is unlocked
+  const owned = new Set(["square"]);
+  let selected = "square";
+  try { localStorage.removeItem("shapes"); } catch (_) {} // clear purchases saved by older versions
 
   // ---- image preloading ----
   function loadFirst(sources, i = 0) {
@@ -764,13 +765,8 @@
     }
   }
 
-  function saveShapes() {
-    try { localStorage.setItem("shapes", JSON.stringify({ owned: [...owned], selected })); } catch (_) {}
-  }
-
   function selectShape(id) {
     selected = id;
-    saveShapes();
     const pts = SHAPES.find(s => s.id === id).points;
     hint.textContent = `Click and drag anywhere to draw a ${id} (±${pts.toLocaleString()})`;
     renderMenus();
@@ -1722,11 +1718,22 @@
       `🌳 Apple in ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
   }
 
+  const stopwatchEl = document.getElementById("stopwatch");
+  function renderStopwatch() {
+    const total = Math.floor(playTime / 1000);
+    const h = Math.floor(total / 3600), m = Math.floor(total / 60) % 60;
+    const two = n => String(n).padStart(2, "0");
+    const text = "⏱️ " + (h ? `${h}:${two(m)}` : m) + ":" + two(total % 60);
+    if (stopwatchEl.textContent !== text) stopwatchEl.textContent = text;
+  }
+
   function growTree() {
     const now = performance.now();
     const dt = Math.min(1000, now - treeLast); // time away from the game doesn't count
     treeLast = now;
     if (document.hidden) return;
+    playTime += dt;
+    renderStopwatch();
     levelAge += dt;     // the level timer shares the tree's play-time clock
     renderLevel();
     checkLevel();
@@ -1767,7 +1774,6 @@
     if (started) return;
     started = true;
     evilAllowed = allowEvil;
-    startTime = Date.now();
     setInterval(spawnFish, FISH_EVERY_MS);
     setInterval(spawnBats, BATS_EVERY_MS);
     setInterval(sharkWarning, SHARK_EVERY_MS);
@@ -1802,55 +1808,54 @@
     return "💀🪦 PREGNANT WITH REGRET";
   }
 
+  // Instagram DMs take about 1,000 characters. .length counts most emoji as 2 or more,
+  // so this errs on the short side.
+  const SHARE_LIMIT = 1000;
+
   function buildShareText() {
     const s = stats;
-    const lines = [
-      "🌍🟦✨ SCLAMMY WHAMMY ✨🟦🌍",
-      "━━━━━━━━━━━━━━━━━━━━",
-      `🏆 Score: ${s.score.toLocaleString()}  ${mood(s.score)}`,
-      `📈 Peak score: ${s.peak.toLocaleString()} 🚀`,
-      `🚀 Level ${level + 1}: ${LEVELS[level].name} ${LEVELS[level].icon}`,
-      `🟦 Shapes drawn: ${s.drawn} ✏️🎨`,
-      `🛍️ Shapes owned: ${owned.size}/${SHAPES.length} 🔺⭐`,
-      `✅ Wins: ${s.wins} 🎉🥳`,
-      `❌ Losses: ${s.losses} 😭💔`,
-      `🐴 Horses spotted: ${s.horses} 🏇🌾`,
-      `🌟 ULTRA PERRY WADE SPECIAL: ${s.special} (+${SPECIAL_BONUS} each!) 🤩💎`,
-      `👑 DAN CARRIGAN ULTRA SPECIAL: ${s.ultra} found, ${s.ultraBoosts} shapes boosted (×${ULTRA_MULT}!) 🤯💎`,
-      `😈 EVIL MODES triggered: ${s.evil} 🔥🩸`,
-      `🐟 Fish seen: ${s.fish} 🌊👀`,
-      `🎣 Fish caught in boxes: ${s.fishCaught} (scales with shape!) 💰🤑`,
-      `🦈 Squares eaten by sharks: ${s.squaresLost} 😱🍽️`,
-      `😤 Sharks scared off: ${s.sharksScared} 💪🛡️`,
-      `🧙 Gnome visits: ${s.gnomes} 🍄 (net ${s.gnomePoints >= 0 ? "+" : "−"}${Math.abs(s.gnomePoints)} pts) 🎰🎲`,
-      `🐉 Dragon visits: ${s.dragons}, shapes touched: ${s.dragonTouches} (+${s.dragonPoints.toLocaleString()} pts) 🔥✨`,
-      `👺 Goblins: ${s.goblins} seen, ${s.goblinsCaught} caught, ${s.goblinThefts} got away with it 💰😭`,
-      `🍎 Apples of life picked: ${s.apples} 🌳✨`,
-      `🐠 Rare fish caught: ${goldStacks} (+${goldStacks * 10}% shape points) ✨`,
-      `🐡 Pufferfish caught: ${s.puffers} 💥😵`,
-      `🖱️ Spam clicks punished: ${s.spamHits} (−${s.spamLost} pts) 🚫😤`,
-      ...(gainMultiplier(s.score) < 1
-        ? [`📉 Gains now ×${gainMultiplier(s.score).toFixed(2)} (past ${SOFT_CAP.toLocaleString()}!) 🧗🏔️`]
-        : []),
-      `⏱️ Time played: ${formatTime(Date.now() - startTime)} ⌛`
-    ];
+    // [priority, line]. 0 = always included; otherwise lower numbers are added first,
+    // and anything that no longer fits is left out. Lines stay in the order listed here.
+    const link = /^https?:/.test(location.protocol) ? `${location.origin}${location.pathname}` : "";
+    const rows = [
+      [0, "🌍🟦✨ SCLAMMY WHAMMY ✨🟦🌍"],
+      [19, "━━━━━━━━━━━━━━━━━━━━"],
+      [0, `🏆 Score: ${s.score.toLocaleString()}  ${mood(s.score)}`],
+      [1, `📈 Peak score: ${s.peak.toLocaleString()} 🚀`],
+      [0, `🚀 Level ${level + 1}: ${LEVELS[level].name} ${LEVELS[level].icon}`],
+      [0, `⏱️ Time played: ${formatTime(playTime)} ⌛`],
+      [3, `🟦 Shapes drawn: ${s.drawn} ✏️🎨`],
+      [14, `🛍️ Shapes owned: ${owned.size}/${SHAPES.length} 🔺⭐`],
+      [2, `✅ Wins: ${s.wins} · ❌ Losses: ${s.losses}`],
+      [17, `🐴 Horses spotted: ${s.horses} 🏇🌾`],
+      [11, `🌟 ULTRA PERRY WADE SPECIAL: ${s.special} (+${SPECIAL_BONUS} each!) 🤩💎`],
+      [10, `👑 DAN CARRIGAN ULTRA SPECIAL: ${s.ultra} found, ${s.ultraBoosts} boosted (×${ULTRA_MULT}!) 🤯`],
+      [12, `😈 EVIL MODES triggered: ${s.evil} 🔥🩸`],
+      [21, `🐟 Fish seen: ${s.fish} 🌊👀`],
+      [13, `🎣 Fish caught: ${s.fishCaught} 💰🤑`],
+      [9, `🦈 Sharks scared: ${s.sharksScared} · shapes eaten: ${s.squaresLost} 😱`],
+      [16, `🧙 Gnome visits: ${s.gnomes} (net ${s.gnomePoints >= 0 ? "+" : "−"}${Math.abs(s.gnomePoints).toLocaleString()}) 🎲`],
+      [8, `🐉 Dragon visits: ${s.dragons} (+${s.dragonPoints.toLocaleString()} pts) 🔥`],
+      [4, `👺 Goblins: ${s.goblinsCaught} caught, ${s.goblinThefts} got away 💰`],
+      [5, `🍎 Apples picked: ${s.apples} 🌳`],
+      [6, `🐠 Rare fish: ${goldStacks} (+${goldStacks * 10}%) ✨`],
+      [7, `🐡 Pufferfish caught: ${s.puffers} 💥`],
+      [20, `🖱️ Spam punished: ${s.spamHits} (−${s.spamLost.toLocaleString()}) 🚫`],
+      [18, gainMultiplier(s.score) < 1 ? `📉 Gains now ×${gainMultiplier(s.score).toFixed(2)} 🧗` : ""],
+      [15, s.history.length
+        ? `🗺️ Last shapes: ${s.history.slice(-10).join("")}` : ""],
+      [0, link ? `🎲 TELL YOUR FRIENDS!!!!!!! Can you beat me? 👉 ${link}` : "🎲 Can you beat me? 👀"],
+      [22, "sometimes i think that i live outside of god's image."],
+      [23, "🌎🌍🌏🗺️🧭🐟🐴🟦"]
+    ].filter(([, line]) => line);
 
-    if (s.history.length) {
-      const recent = s.history.slice(-30);
-      lines.push("", "🗺️ My squares (🟩 win · 🟥 loss · 🐴 horse · ⭐ special · 👑 ultra · 🦈 chomped):");
-      for (let i = 0; i < recent.length; i += 10) {
-        lines.push(recent.slice(i, i + 10).join(""));
-      }
+    const chosen = new Set(rows.filter(([p]) => p === 0));
+    const render = () => rows.filter(r => chosen.has(r)).map(([, line]) => line).join("\n");
+    for (const row of rows.filter(([p]) => p > 0).sort((x, y) => x[0] - y[0])) {
+      chosen.add(row);
+      if (render().length > SHARE_LIMIT) chosen.delete(row);
     }
-
-    lines.push("");
-    if (/^https?:/.test(location.protocol)) {
-      lines.push(`🎲 TELL YOUR FRIENDS!!!!!!! Can you beat me? 👉 ${location.origin}${location.pathname} sometimes i think that i live outside of god's image.`);
-    } else {
-      lines.push("🎲 Can you beat me? 👀");
-    }
-    lines.push("🌎🌍🌏🗺️🧭🐟🐴🟦");
-    return lines.join("\n");
+    return render();
   }
 
   async function copyText(text) {
