@@ -116,6 +116,19 @@
   #stopwatch { position: fixed; left: 14px; bottom: 106px; z-index: 3; padding: 7px 12px; font-size: 0.95rem; font-weight: 700; font-variant-numeric: tabular-nums; color: #fff; background: rgba(0, 0, 0, 0.55); border-radius: 999px; pointer-events: none; user-select: none; }
   @media (max-height: 500px) { #stopwatch { left: 200px; } } /* clear of the level box on short screens */
 
+  /* sandwich man */
+  .sandman, .sandwich { position: fixed; z-index: 11; display: flex; align-items: center; justify-content: center; line-height: 1; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; background-size: contain; background-position: center; background-repeat: no-repeat; }
+  .sandman { top: 52%; width: clamp(100px, 28vw, 210px); height: clamp(130px, 36vh, 270px); font-size: clamp(80px, 20vw, 150px); transform: translateY(-50%); pointer-events: none; }
+  .sandman.left { left: 8px; }
+  .sandman.right { right: 8px; }
+  .sandman .says { position: absolute; bottom: 100%; margin-bottom: 8px; padding: 8px 14px; font-size: 1rem; font-weight: 800; white-space: nowrap; color: #222; background: #fff; border: 3px solid #222; border-radius: 18px; }
+  .sandman.left .says { left: 0; }
+  .sandman.right .says { right: 0; }
+  .sandman.near { filter: drop-shadow(0 0 18px #5dff8a) drop-shadow(0 0 8px #5dff8a); }
+  .sandwich { width: clamp(76px, 20vw, 120px); height: clamp(76px, 20vw, 120px); font-size: clamp(56px, 15vw, 90px); cursor: grab; touch-action: none; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.45)); }
+  .sandwich:active { cursor: grabbing; }
+  @media (max-height: 500px) { .sandman.left { left: 170px; } } /* clear of the menu buttons */
+
   /* goblin */
   .goblin { position: fixed; left: 0; top: 0; z-index: 12; width: clamp(68px, 19vw, 104px); aspect-ratio: 5 / 6; cursor: pointer; touch-action: none; user-select: none; will-change: transform; filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.45)); }
   .goblin::before { content: ""; position: absolute; inset: -14px; }  /* bigger tap target */
@@ -278,6 +291,12 @@
 
   const GOBLIN_LEVEL_STEP = 0.05;      // per level: 5% shorter waits and 5% quicker moves
 
+  const SANDWICH_MIN_DELAY_MS = 2 * 60 * 1000;   // hungry man: every 2...
+  const SANDWICH_MAX_DELAY_MS = 10 * 60 * 1000;  // ...to 10 minutes
+  const SANDWICH_HIT_PADDING = 60;               // extra drop area around the man (px)
+  const MAN_SOURCES = ["man1.jpg"];              // save these next to index.html
+  const SANDWICH_SOURCES = ["sandwich.jpg"];
+
   const TREE_GROW_MS = 4 * 60 * 1000;  // play time needed for an apple
   const TREE_START_SCALE = 0.35;
   const APPLE_MULT = 3;
@@ -295,17 +314,17 @@
       sources: [commons("Solarsystemscope texture 2k moon.jpg"), commons("Moon texture.jpg")] },
     { name: "Mars", icon: "🔴", at: 150_000_000, paint: "radial-gradient(circle, #e0784a, #6b2410)",
       sources: [commons("Solarsystemscope texture 2k mars.jpg")] },
-    { name: "Venus", icon: "🟡", at: 500_000_000, paint: "radial-gradient(circle, #ffd27a, #8a4b0f)",
+    { name: "Venus", icon: "🟡", at: 600_000_000, paint: "radial-gradient(circle, #ffd27a, #8a4b0f)",
       sources: [commons("Solarsystemscope texture 2k venus surface.jpg"), commons("Venus globe.jpg")] },
-    { name: "Mercury", icon: "🪨", at: 1_000_000_000, paint: "radial-gradient(circle, #b9aea3, #3f3933)",
+    { name: "Mercury", icon: "🪨", at: 2_000_000_000, paint: "radial-gradient(circle, #b9aea3, #3f3933)",
       sources: [commons("Mercury - complete mono basemap 2500mpp equirectangular.png"), commons("Mercury in true color.jpg", 960)] },
-    { name: "Jupiter", icon: "🟠", at: 10_000_000_000, paint: "repeating-linear-gradient(#d9b38c 0 8%, #a8704a 8% 14%, #efe0c8 14% 20%)",
+    { name: "Jupiter", icon: "🟠", at: 6_000_000_000, paint: "repeating-linear-gradient(#d9b38c 0 8%, #a8704a 8% 14%, #efe0c8 14% 20%)",
       sources: [commons("Solarsystemscope texture 2k jupiter.jpg")] },
-    { name: "Saturn", icon: "🪐", at: 20_000_000_000, paint: "repeating-linear-gradient(#e8d29a 0 10%, #bfa066 10% 18%)",
+    { name: "Saturn", icon: "🪐", at: 17_000_000_000, paint: "repeating-linear-gradient(#e8d29a 0 10%, #bfa066 10% 18%)",
       sources: [commons("Solarsystemscope texture 8k saturn.jpg"), commons("Saturn during Equinox.jpg")] },
-    { name: "Neptune", icon: "🔵", at: 75_000_000_000, paint: "radial-gradient(circle, #6ea8ff, #10256b)",
+    { name: "Neptune", icon: "🔵", at: 45_000_000_000, paint: "radial-gradient(circle, #6ea8ff, #10256b)",
       sources: [commons("Neptune Voyager2 color calibrated.png", 960), commons("Neptune Full.jpg")] },
-    { name: "The Sun", icon: "☀️", at: 1_200_000_000_000, paint: "radial-gradient(circle, #fff3a0, #ff7a00 45%, #5a0d00)",
+    { name: "The Sun", icon: "☀️", at: 120_000_000_000, paint: "radial-gradient(circle, #fff3a0, #ff7a00 45%, #5a0d00)",
       sources: [commons("The Sun by the Atmospheric Imaging Assembly of NASA's Solar Dynamics Observatory - 20100819.jpg")] }
   ];
 
@@ -330,15 +349,15 @@
   const SHAPES = [
     { id: "square",   name: "Square",   price: 0 },
     { id: "circle",   name: "Circle",   price: 100, round: true },
-    { id: "triangle", name: "Triangle", price: 10000,
+    { id: "triangle", name: "Triangle", price: 200,
       clip: "polygon(50% 0, 100% 100%, 0 100%)" },
-    { id: "diamond",  name: "Diamond",  price: 100000,
+    { id: "diamond",  name: "Diamond",  price: 350,
       clip: "polygon(50% 0, 100% 50%, 50% 100%, 0 50%)" },
-    { id: "hexagon",  name: "Hexagon",  price: 5000000,
+    { id: "hexagon",  name: "Hexagon",  price: 600,
       clip: "polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%)" },
-    { id: "star",     name: "Star",     price: 100000000,
+    { id: "star",     name: "Star",     price: 1000,
       clip: "polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%)" },
-    { id: "heart",    name: "Heart",    price: 100000000, clip: HEART }
+    { id: "heart",    name: "Heart",    price: 2000, clip: HEART }
   ];
 
   // Order of magnitude per shape: square ±10, circle ±100, triangle ±1,000, ...
@@ -369,7 +388,7 @@
     fish: 0, fishCaught: 0, squaresLost: 0, sharksScared: 0,
     gnomes: 0, gnomePoints: 0, special: 0, ultra: 0, ultraBoosts: 0, evil: 0,
     spamHits: 0, spamLost: 0, dragons: 0, dragonTouches: 0, dragonPoints: 0,
-    goblins: 0, goblinsCaught: 0, goblinThefts: 0, apples: 0, puffers: 0, history: []
+    goblins: 0, goblinsCaught: 0, goblinThefts: 0, apples: 0, puffers: 0, sandwiches: 0, history: []
   };
 
   let level = 0;             // index into LEVELS
@@ -1767,6 +1786,90 @@
   renderTree();
   loadLevel(1);
 
+  // ---- the hungry man: drag him his sandwich ----
+  let manUrl = null, sandwichUrl = null;
+  loadFirst(MAN_SOURCES).then(url => (manUrl = url)).catch(() => {});
+  loadFirst(SANDWICH_SOURCES).then(url => (sandwichUrl = url)).catch(() => {});
+
+  function picture(cls, url, emoji) {
+    const el = document.createElement("div");
+    el.className = cls;
+    if (url) el.style.backgroundImage = `url("${url}")`;
+    else el.textContent = emoji;
+    return el;
+  }
+
+  function scheduleSandwich() {
+    setTimeout(spawnSandwich, randomInt(SANDWICH_MIN_DELAY_MS, SANDWICH_MAX_DELAY_MS));
+  }
+
+  // He waits until he's fed; the next countdown starts after that
+  function spawnSandwich() {
+    const manLeft = Math.random() < 0.5;
+    const man = picture("sandman " + (manLeft ? "left" : "right"), manUrl, "🧍‍♂️");
+    const says = document.createElement("div");
+    says.className = "says";
+    says.textContent = "i want sandwich";
+    man.appendChild(says);
+    const food = picture("sandwich", sandwichUrl, "🥪");
+    food.setAttribute("aria-label", "Sandwich: drag it to the man");
+    document.body.append(man, food);
+
+    const place = (x, y) => {
+      food.style.left = Math.min(Math.max(0, x), window.innerWidth - food.offsetWidth) + "px";
+      food.style.top = Math.min(Math.max(0, y), window.innerHeight - food.offsetHeight) + "px";
+    };
+    const home = () => place(manLeft ? window.innerWidth - food.offsetWidth - 8 : window.innerHeight <= 500 ? 170 : 8,
+                             window.innerHeight * 0.52 - food.offsetHeight / 2);
+    home();
+    tone(330, 0.2, { type: "triangle", vol: 0.2 });
+    tone(262, 0.35, { type: "triangle", vol: 0.2, delay: 0.2 });
+
+    const fed = () => {
+      const f = food.getBoundingClientRect(), m = man.getBoundingClientRect(), pad = SANDWICH_HIT_PADDING;
+      return overlaps(f, { left: m.left - pad, right: m.right + pad, top: m.top - pad, bottom: m.bottom + pad });
+    };
+
+    // The sandwich sits above the drawing surface, so dragging it never draws a shape
+    let grab = null;
+    food.addEventListener("pointerdown", e => {
+      e.preventDefault();
+      e.stopPropagation();
+      ensureAudio();
+      closePanels();
+      const r = food.getBoundingClientRect();
+      grab = { id: e.pointerId, x: e.clientX - r.left, y: e.clientY - r.top };
+      food.setPointerCapture(e.pointerId);
+    });
+    food.addEventListener("pointermove", e => {
+      if (!grab || e.pointerId !== grab.id) return;
+      place(e.clientX - grab.x, e.clientY - grab.y);
+      man.classList.toggle("near", fed());
+    });
+    food.addEventListener("pointercancel", () => { grab = null; man.classList.remove("near"); });
+    food.addEventListener("pointerup", e => {
+      if (!grab || e.pointerId !== grab.id) return;
+      grab = null;
+      man.classList.remove("near");
+      if (!fed()) return; // dropped short: it stays there to be picked up again
+      if (goblinHolding !== null) { home(); return showToast("👺 Catch the goblin first!"); }
+
+      const before = stats.score;
+      // positive scores double; negative scores just become positive
+      stats.score = before > 0 ? before * 2 : Math.abs(before);
+      if (stats.score > stats.peak) stats.peak = stats.score;
+      stats.sandwiches++;
+      food.remove();
+      man.remove();
+      renderScore();
+      sfx.special();
+      const change = stats.score - before;
+      popText(change ? `🥪 YUM! +${change.toLocaleString()}` : "🥪 YUM!", "plus big",
+              window.innerWidth / 2, window.innerHeight * 0.45);
+      scheduleSandwich();
+    });
+  }
+
   // ---- start: epilepsy warning first, then the game ----
   const epilepsy = document.getElementById("epilepsy");
 
@@ -1782,6 +1885,7 @@
     scheduleGoblin();
     scheduleGold();
     schedulePuffer();
+    scheduleSandwich();
     treeLast = performance.now();
     setInterval(growTree, 250);
     epilepsy.close();
@@ -1844,6 +1948,7 @@
       [18, gainMultiplier(s.score) < 1 ? `📉 Gains now ×${gainMultiplier(s.score).toFixed(2)} 🧗` : ""],
       [15, s.history.length
         ? `🗺️ Last shapes: ${s.history.slice(-10).join("")}` : ""],
+      [8.5, `🥪 Sandwiches delivered: ${s.sandwiches} 😋`],
       [0, link ? `🎲 TELL YOUR FRIENDS!!!!!!! Can you beat me? 👉 ${link}` : "🎲 Can you beat me? 👀"],
       [22, "sometimes i think that i live outside of god's image."],
       [23, "🌎🌍🌏🗺️🧭🐟🐴🟦"]
