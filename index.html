@@ -239,8 +239,8 @@
   const ULTRA_MULT = 10;        // 10x win points...
   const ULTRA_SHAPES = 10;      // ...for the next 10 shapes drawn
 
-  const EVIL_STREAK = 3;            // negative shapes in a row
-  const EVIL_DURATION_MS = 10000;
+  const EVIL_STREAK = 6;            // negative shapes in a row
+  const EVIL_DURATION_MS = 5000;
   const EVIL_FLASH_MS = 100;
 
   const SQUARE_LIFETIME_MS = 15000;  // 90% opacity, fading out over the final 5 seconds
@@ -1809,7 +1809,7 @@
     const man = picture("sandman " + (manLeft ? "left" : "right"), manUrl, "🧍‍♂️");
     const says = document.createElement("div");
     says.className = "says";
-    says.textContent = "i want sandwich";
+    says.textContent = "i want moldy sandwich";
     man.appendChild(says);
     const food = picture("sandwich", sandwichUrl, "🥪");
     food.setAttribute("aria-label", "Sandwich: drag it to the man");
