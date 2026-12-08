@@ -21,7 +21,7 @@
   #hint { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; color: #9aa0a6; font-size: 1.1rem; letter-spacing: 0.02em; text-align: center; padding: 0 24px; pointer-events: none; user-select: none; transition: opacity 0.3s ease; z-index: 2; }
   #hint.hidden { opacity: 0; }
 
-  #score { position: fixed; top: 14px; left: 14px; z-index: 3; padding: 8px 14px; font-size: 1rem; font-weight: 600; font-variant-numeric: tabular-nums; color: #fff; background: rgba(0, 0, 0, 0.55); border-radius: 999px; backdrop-filter: blur(4px); pointer-events: none; user-select: none; }
+  #score { position: fixed; top: 14px; left: 14px; z-index: 3; padding: 8px 14px; font-size: min(1rem, 3.7vw); white-space: nowrap; font-weight: 600; font-variant-numeric: tabular-nums; color: #fff; background: rgba(0, 0, 0, 0.55); border-radius: 999px; backdrop-filter: blur(4px); pointer-events: none; user-select: none; }
 
   #ultra { position: fixed; top: 62px; left: 50%; transform: translateX(-50%); z-index: 3; display: none; max-width: calc(100% - 28px); box-sizing: border-box; padding: 8px 16px; font-size: 0.95rem; font-weight: 800; color: #3a2a00; background: linear-gradient(135deg, #ffe066, #ffb703); border: 2px solid #fff; border-radius: 999px; pointer-events: none; white-space: nowrap; user-select: none; }
 
@@ -55,6 +55,7 @@
 
   .fish, .shark, .bat { position: fixed; left: 0; z-index: 5; line-height: 1; user-select: none; will-change: transform; }
   .fish, .bat { pointer-events: none; }
+  .puffer-tag { position: absolute; left: 50%; bottom: 100%; padding: 3px 8px; font-size: 12px; font-weight: 800; line-height: 1.2; white-space: nowrap; color: #fff; background: #d60000; border-radius: 999px; }
   .shark { pointer-events: auto; cursor: pointer; touch-action: none; filter: drop-shadow(0 0 14px rgba(255, 0, 0, 0.8)); }
 
   .dragon { position: fixed; left: 0; top: 0; z-index: 5; font-size: 96px; line-height: 1; pointer-events: none; user-select: none; will-change: transform; filter: drop-shadow(0 0 16px rgba(255, 140, 0, 0.9)); }
@@ -234,6 +235,17 @@
   const FISH_BONUS = 100;       // base fish value; scaled by the catching shape (square = 100, circle = 1,000, ...)
   const BATS_EVERY_MS = 30000;  // purely cosmetic
 
+  const GOLD_MIN_DELAY_MS = 4000;      // rare 🐠 school: random 4 seconds...
+  const GOLD_MAX_DELAY_MS = 300000;    // ...to 5 minutes apart
+  const GOLD_MIN_COUNT = 1, GOLD_MAX_COUNT = 10;
+  const GOLD_SIZE_PX = 24;
+  const GOLD_STEP = 0.1;               // each one caught: +10% shape points (adds up)
+
+  const PUFFER_MIN_DELAY_MS = 45000;
+  const PUFFER_MAX_DELAY_MS = 180000;
+  const PUFFER_SWIM_MS = 16000;        // slow
+  const PUFFER_SIZE_PX = 60;
+
   const SHARK_EVERY_MS = 20000;
   const SHARK_WARNING_MS = 2500;
   const SHARK_PENALTY = 25;     // base loss per shape eaten; scaled by that shape (square = 25, circle = 250, ...)
@@ -260,34 +272,36 @@
   const GOBLIN_GRAB_MS = 700;
   const GOBLIN_ESCAPE_MS = 3800;       // how long you get to catch him on the way out
 
+  const GOBLIN_LEVEL_STEP = 0.05;      // per level: 5% shorter waits and 5% quicker moves
+
   const TREE_GROW_MS = 4 * 60 * 1000;  // play time needed for an apple
   const TREE_START_SCALE = 0.35;
   const APPLE_MULT = 3;
 
-  const LEVEL_MIN_MS = 5 * 60 * 1000;
+  const FIRST_LEVEL_MIN_MS = 60 * 1000;  // you can't leave Earth before this much play time
 
-  // Levels need BOTH the score milestone and LEVEL_MIN_MS of play on the level before,
-  // so a lucky heart or an apple can't skip ahead. Once reached, a level is kept.
+  // Levels are score milestones (Earth also has the timer above). Once reached, a level is kept.
+  // Tuned so reaching the Sun takes roughly 30 minutes with hearts and apples.
   // Level 1 uses MAP_SOURCES. "paint" is shown if no image can be loaded.
   const commons = (file, width = 1920) =>
     `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(file).replace(/'/g, "%27")}?width=${width}`;
   const LEVELS = [
     { name: "Earth", icon: "🌍", at: 0 },
-    { name: "The Moon", icon: "🌙", at: 5000_000, paint: "radial-gradient(circle, #cfcfcf, #4a4a4a)",
+    { name: "The Moon", icon: "🌙", at: 10_000_000, paint: "radial-gradient(circle, #cfcfcf, #4a4a4a)",
       sources: [commons("Solarsystemscope texture 2k moon.jpg"), commons("Moon texture.jpg")] },
-    { name: "Mars", icon: "🔴", at: 50_000_000, paint: "radial-gradient(circle, #e0784a, #6b2410)",
+    { name: "Mars", icon: "🔴", at: 150_000_000, paint: "radial-gradient(circle, #e0784a, #6b2410)",
       sources: [commons("Solarsystemscope texture 2k mars.jpg")] },
-    { name: "Venus", icon: "🟡", at: 500_000_000, paint: "radial-gradient(circle, #ffd27a, #8a4b0f)",
+    { name: "Venus", icon: "🟡", at: 600_000_000, paint: "radial-gradient(circle, #ffd27a, #8a4b0f)",
       sources: [commons("Solarsystemscope texture 2k venus surface.jpg"), commons("Venus globe.jpg")] },
-    { name: "Mercury", icon: "🪨", at: 2_500_000_000, paint: "radial-gradient(circle, #b9aea3, #3f3933)",
+    { name: "Mercury", icon: "🪨", at: 2_000_000_000, paint: "radial-gradient(circle, #b9aea3, #3f3933)",
       sources: [commons("Mercury - complete mono basemap 2500mpp equirectangular.png"), commons("Mercury in true color.jpg", 960)] },
-    { name: "Jupiter", icon: "🟠", at: 5_000_000_000, paint: "repeating-linear-gradient(#d9b38c 0 8%, #a8704a 8% 14%, #efe0c8 14% 20%)",
+    { name: "Jupiter", icon: "🟠", at: 6_000_000_000, paint: "repeating-linear-gradient(#d9b38c 0 8%, #a8704a 8% 14%, #efe0c8 14% 20%)",
       sources: [commons("Solarsystemscope texture 2k jupiter.jpg")] },
-    { name: "Saturn", icon: "🪐", at: 10_000_000_000, paint: "repeating-linear-gradient(#e8d29a 0 10%, #bfa066 10% 18%)",
+    { name: "Saturn", icon: "🪐", at: 17_000_000_000, paint: "repeating-linear-gradient(#e8d29a 0 10%, #bfa066 10% 18%)",
       sources: [commons("Solarsystemscope texture 8k saturn.jpg"), commons("Saturn during Equinox.jpg")] },
-    { name: "Neptune", icon: "🔵", at: 25_000_000_000, paint: "radial-gradient(circle, #6ea8ff, #10256b)",
+    { name: "Neptune", icon: "🔵", at: 45_000_000_000, paint: "radial-gradient(circle, #6ea8ff, #10256b)",
       sources: [commons("Neptune Voyager2 color calibrated.png", 960), commons("Neptune Full.jpg")] },
-    { name: "The Sun", icon: "☀️", at: 100_000_000_000, paint: "radial-gradient(circle, #fff3a0, #ff7a00 45%, #5a0d00)",
+    { name: "The Sun", icon: "☀️", at: 120_000_000_000, paint: "radial-gradient(circle, #fff3a0, #ff7a00 45%, #5a0d00)",
       sources: [commons("The Sun by the Atmospheric Imaging Assembly of NASA's Solar Dynamics Observatory - 20100819.jpg")] }
   ];
 
@@ -351,11 +365,12 @@
     fish: 0, fishCaught: 0, squaresLost: 0, sharksScared: 0,
     gnomes: 0, gnomePoints: 0, special: 0, ultra: 0, ultraBoosts: 0, evil: 0,
     spamHits: 0, spamLost: 0, dragons: 0, dragonTouches: 0, dragonPoints: 0,
-    goblins: 0, goblinsCaught: 0, goblinThefts: 0, apples: 0, history: []
+    goblins: 0, goblinsCaught: 0, goblinThefts: 0, apples: 0, puffers: 0, history: []
   };
 
   let level = 0;             // index into LEVELS
-  let levelAge = 0;          // play time spent on this level (ms)
+  let levelAge = 0;          // play time spent on Earth (ms)
+  let goldStacks = 0;        // golden fish caught: +10% shape points each
   let goblinHolding = null;  // set to the stolen amount while a goblin has your points
 
   const ultra = { left: 0 };
@@ -613,11 +628,12 @@
 
   function renderLevel() {
     const next = LEVELS[level + 1];
-    const left = Math.ceil(Math.max(0, LEVEL_MIN_MS - levelAge) / 1000);
-    const wait = left ? `⏳ ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}` : "⏳ ready";
+    const left = Math.ceil(Math.max(0, FIRST_LEVEL_MIN_MS - levelAge) / 1000);
+    const wait = level === 0 && left ? `<small>⏳ ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}</small>` : "";
+    const boost = goldStacks ? `<small>🐠 +${goldStacks * 10}% shape points</small>` : "";
     const html = `${LEVELS[level].icon} Level ${level + 1}: ${LEVELS[level].name}` +
-      (next ? `<small>Next: ${next.at.toLocaleString()} pts</small><small>${wait}</small>`
-            : "<small>Top level!</small>");
+      (next ? `<small>Next: ${next.at.toLocaleString()} pts</small>${wait}`
+            : "<small>Top level!</small>") + boost;
     if (levelEl.innerHTML !== html) levelEl.innerHTML = html;
   }
 
@@ -639,10 +655,11 @@
   }
 
   function checkLevel() {
-    const next = LEVELS[level + 1];
-    if (!next || levelAge < LEVEL_MIN_MS || goblinHolding !== null || stats.score < next.at) return;
-    level++;          // one level at a time
-    levelAge = 0;
+    if (goblinHolding !== null || (level === 0 && levelAge < FIRST_LEVEL_MIN_MS)) return;
+    let reached = level;
+    while (LEVELS[reached + 1] && stats.score >= LEVELS[reached + 1].at) reached++;
+    if (reached === level) return;
+    level = reached;
     loadLevel(level);
     loadLevel(level + 1); // fetch the next map ahead of time
     errorBox.style.display = "none";
@@ -661,7 +678,8 @@
     document.querySelectorAll(".levelup").forEach(el => el.remove());
     const banner = document.createElement("div");
     banner.className = "levelup";
-    banner.innerHTML = `<b>LEVEL ${level + 1}!</b><span>${lv.icon} Welcome to ${lv.name} ${lv.icon}</span>`;
+    banner.innerHTML = `<b>LEVEL ${level + 1}!</b><span>${lv.icon} Welcome to ${lv.name} ${lv.icon}</span>` +
+      (level === LEVELS.length - 1 ? "<span>🏆 GAME COMPLETE! 🏆</span>" : "");
     document.body.appendChild(banner);
     setTimeout(() => banner.remove(), 3000);
     sfx.levelUp();
@@ -1006,7 +1024,7 @@
     if (boosted) { ultra.left--; stats.ultraBoosts++; renderUltra(); }
 
     const base = shape.points;
-    const delta = won ? base * (boosted ? ULTRA_MULT : 1) : -base;
+    const delta = won ? Math.round(base * (boosted ? ULTRA_MULT : 1) * shapeBoost()) : -base;
     stats.drawn++;
     if (won) stats.wins++; else stats.losses++;
     const applied = updateScore(delta);
@@ -1133,10 +1151,11 @@
   function tick() {
     for (const s of swimmers) {
       if (s.done || s.type === "bat") continue; // bats are purely cosmetic
-      const r = shrink(s.el.getBoundingClientRect(), s.type === "fish" ? 0.15 : 0.2);
-      if (s.type === "fish") {
+      const catcher = CATCHERS[s.type]; // sharks have none: they bite instead
+      const r = shrink(s.el.getBoundingClientRect(), catcher ? 0.15 : 0.2);
+      if (catcher) {
         for (const sq of squares) {
-          if (inside(r, sq.getBoundingClientRect())) { catchFish(s, r, sq); break; }
+          if (inside(r, sq.getBoundingClientRect())) { catcher(s, r, sq); break; }
         }
       } else {
         for (const sq of squares.slice()) {
@@ -1181,13 +1200,83 @@
     s.anim.pause();
     stats.fishCaught++;
     const fishShape = SHAPES.find(x => x.id === sq._shape) || SHAPES[0];
-    const bonus = updateScore(FISH_BONUS * fishShape.points / 10);
+    const bonus = updateScore(Math.round(FISH_BONUS * fishShape.points / 10 * shapeBoost()));
     sfx.coin();
     popText(`🎣 +${bonus.toLocaleString()}`, "plus big", (r.left + r.right) / 2, (r.top + r.bottom) / 2);
     s.el.textContent = "🐟✨";
     s.el.style.transition = "opacity 0.5s ease 0.5s";
     s.el.style.opacity = "0";
     setTimeout(() => removeSwimmer(s), 1100);
+  }
+
+  // ---- rare golden-boost fish and the pufferfish ----
+  const shapeBoost = () => 1 + goldStacks * GOLD_STEP;
+
+  function fadeOut(s, emoji) {
+    s.done = true;
+    s.anim.pause();
+    s.el.textContent = emoji;
+    s.el.style.transition = "opacity 0.5s ease 0.5s";
+    s.el.style.opacity = "0";
+    setTimeout(() => removeSwimmer(s), 1100);
+  }
+
+  function catchGold(s, r) {
+    goldStacks++;
+    sfx.coin();
+    popText(`🐠 Shapes now +${goldStacks * 10}%!`, "plus", (r.left + r.right) / 2, (r.top + r.bottom) / 2);
+    fadeOut(s, "🐠✨");
+    renderLevel();
+  }
+
+  function catchPuffer(s, r) {
+    if (goblinHolding !== null) return; // score is frozen
+    const lost = stats.score > 0 ? Math.ceil(stats.score / 2) : 0;
+    stats.score -= lost;
+    stats.puffers++;
+    renderScore();
+    sfx.lose();
+    popText(lost ? `🐡 SCORE HALVED! −${lost.toLocaleString()}` : "🐡 Nothing to halve!",
+            "danger", window.innerWidth / 2, (r.top + r.bottom) / 2);
+    fadeOut(s, "🐡💥");
+  }
+
+  const CATCHERS = { fish: catchFish, gold: catchGold, puffer: catchPuffer };
+
+  function scheduleGold() {
+    setTimeout(() => {
+      if (!document.hidden) spawnGold();
+      scheduleGold();
+    }, randomInt(GOLD_MIN_DELAY_MS, GOLD_MAX_DELAY_MS));
+  }
+
+  function spawnGold() {
+    const count = randomInt(GOLD_MIN_COUNT, GOLD_MAX_COUNT);
+    for (let i = 0; i < count; i++) {
+      launch("🐠", GOLD_SIZE_PX, 6000 + Math.random() * 3000, "fish", "gold", { delay: Math.random() * 2000 });
+    }
+    sfx.fishSpawn();
+    showToast(`🐠 ${count} rare fish! Each one caught: +10% shape points`);
+  }
+
+  function schedulePuffer() {
+    setTimeout(() => {
+      if (!document.hidden) spawnPuffer();
+      schedulePuffer();
+    }, randomInt(PUFFER_MIN_DELAY_MS, PUFFER_MAX_DELAY_MS));
+  }
+
+  function spawnPuffer() {
+    const fromLeft = Math.random() < 0.5;
+    const s = launch("🐡", PUFFER_SIZE_PX, PUFFER_SWIM_MS, "fish", "puffer",
+      { fromLeft, top: 100 + Math.random() * Math.max(40, window.innerHeight * 0.65 - 100) });
+    const tag = document.createElement("span");
+    tag.className = "puffer-tag";
+    tag.textContent = "Catch me = score HALVED!";
+    tag.style.transform = `translateX(-50%) scaleX(${fromLeft ? -1 : 1})`; // un-mirror the text
+    s.el.appendChild(tag);
+    sfx.spam();
+    showToast("🐡 Pufferfish! If your shape catches it, your score is HALVED");
   }
 
   // ---- danger: sharks eat squares ----
@@ -1352,7 +1441,7 @@
         if (!overlaps(body, r)) continue;
         touched.add(sq);
         const shape = SHAPES.find(s => s.id === sq._shape) || SHAPES[0];
-        const bonus = updateScore(DRAGON_BONUS * shape.points / 10);
+        const bonus = updateScore(Math.round(DRAGON_BONUS * shape.points / 10 * shapeBoost()));
         stats.dragonTouches++;
         stats.dragonPoints += bonus;
         popText(`🐉 +${bonus.toLocaleString()}`, "plus big", r.left + r.width / 2, r.top + r.height / 2);
@@ -1509,14 +1598,18 @@
       <path class="tear b" d="M68 42 q-7 11 0 13 q7 -2 0 -13 Z" fill="#59c3ff"/>
     </svg>`;
 
+  const goblinPace = () => 1 - level * GOBLIN_LEVEL_STEP; // 1 on Earth, 0.6 on the Sun
+
   function scheduleGoblin() {
-    setTimeout(spawnGoblin, randomInt(GOBLIN_MIN_DELAY_MS, GOBLIN_MAX_DELAY_MS));
+    setTimeout(spawnGoblin, randomInt(GOBLIN_MIN_DELAY_MS, GOBLIN_MAX_DELAY_MS) * goblinPace());
   }
 
   function spawnGoblin() {
     // nothing to steal, or nobody watching: try again later
     if (document.hidden || stats.score <= 0) return scheduleGoblin();
     stats.goblins++;
+    const pace = goblinPace();
+    const approachMs = GOBLIN_APPROACH_MS * pace, grabMs = GOBLIN_GRAB_MS * pace, escapeMs = GOBLIN_ESCAPE_MS * pace;
 
     const el = document.createElement("div");
     el.className = "goblin";
@@ -1551,8 +1644,8 @@
       if (last !== null) t += Math.min(50, now - last);
       last = now;
 
-      let from = start, to = grabAt, k = t / GOBLIN_APPROACH_MS;
-      if (t >= GOBLIN_APPROACH_MS) {
+      let from = start, to = grabAt, k = t / approachMs;
+      if (t >= approachMs) {
         if (!grabbed) {
           grabbed = true;
           if (stats.score > 0) {
@@ -1566,7 +1659,7 @@
           }
         }
         from = grabAt; to = exit;
-        k = Math.max(0, t - GOBLIN_APPROACH_MS - GOBLIN_GRAB_MS) / GOBLIN_ESCAPE_MS;
+        k = Math.max(0, t - approachMs - grabMs) / escapeMs;
       }
 
       if (k >= 1 && grabbed) { // made it off screen
@@ -1681,6 +1774,8 @@
     scheduleDragon();
     scheduleGnome();
     scheduleGoblin();
+    scheduleGold();
+    schedulePuffer();
     treeLast = performance.now();
     setInterval(growTree, 250);
     epilepsy.close();
@@ -1731,6 +1826,8 @@
       `🐉 Dragon visits: ${s.dragons}, shapes touched: ${s.dragonTouches} (+${s.dragonPoints.toLocaleString()} pts) 🔥✨`,
       `👺 Goblins: ${s.goblins} seen, ${s.goblinsCaught} caught, ${s.goblinThefts} got away with it 💰😭`,
       `🍎 Apples of life picked: ${s.apples} 🌳✨`,
+      `🐠 Rare fish caught: ${goldStacks} (+${goldStacks * 10}% shape points) ✨`,
+      `🐡 Pufferfish caught: ${s.puffers} 💥😵`,
       `🖱️ Spam clicks punished: ${s.spamHits} (−${s.spamLost} pts) 🚫😤`,
       ...(gainMultiplier(s.score) < 1
         ? [`📉 Gains now ×${gainMultiplier(s.score).toFixed(2)} (past ${SOFT_CAP.toLocaleString()}!) 🧗🏔️`]
