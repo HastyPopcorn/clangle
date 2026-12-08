@@ -329,10 +329,10 @@
   ];
 
   // Anti-spam: too many presses within the window costs points, growing the longer you keep it up
-  const SPAM_WINDOW_MS = 1000;
-  const SPAM_MAX_CLICKS = 7;
+  const SPAM_WINDOW_MS = 500;
+  const SPAM_MAX_CLICKS = 12;
   const SPAM_PENALTY_STEP = 7;
-  const SPAM_PENALTY_CAP = 125;
+  const SPAM_PENALTY_CAP = 100;
 
   // Soft cap: past this score, every gain is scaled down logarithmically
   const SOFT_CAP = 10000000000;
