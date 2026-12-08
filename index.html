@@ -239,8 +239,8 @@
   const ULTRA_MULT = 10;        // 10x win points...
   const ULTRA_SHAPES = 10;      // ...for the next 10 shapes drawn
 
-  const EVIL_STREAK = 6;            // negative shapes in a row
-  const EVIL_DURATION_MS = 3000;
+  const EVIL_STREAK = 7;            // negative shapes in a row
+  const EVIL_DURATION_MS = 2000;
   const EVIL_FLASH_MS = 100;
 
   const SQUARE_LIFETIME_MS = 15000;  // 90% opacity, fading out over the final 5 seconds
@@ -249,7 +249,7 @@
   const FISH_EVERY_MS = 10000;
   const FISH_MIN_PX = 32;
   const FISH_MAX_PX = 112;
-  const FISH_BONUS = 100;       // base fish value; scaled by the catching shape (square = 100, circle = 1,000, ...)
+  const FISH_BONUS = 300;       // base fish value; scaled by the catching shape (square = 100, circle = 1,000, ...)
   const BATS_EVERY_MS = 30000;  // purely cosmetic
 
   const GOLD_MIN_DELAY_MS = 4000;      // rare 🐠 school: random 4 seconds...
@@ -267,12 +267,12 @@
   const SHARK_WARNING_MS = 2500;
   const SHARK_PENALTY = 25;     // base loss per shape eaten; scaled by that shape (square = 25, circle = 250, ...)
   const SHARK_BOUNTY_MIN = 25;  // tapping a shark pays at least this...
-  const SHARK_BOUNTY_SHARE = 0.05; // ...or 5% of your current score, if that's more
+  const SHARK_BOUNTY_SHARE = 0.2; // ...or 5% of your current score, if that's more
 
   const DRAGON_MIN_DELAY_MS = 5000;    // next dragon arrives after a random 5 seconds...
-  const DRAGON_MAX_DELAY_MS = 120000;  // ...to 2 minutes
+  const DRAGON_MAX_DELAY_MS = 100000;  // ...to 2 minutes
   const DRAGON_FLIGHT_MS = 8000;
-  const DRAGON_BONUS = 7;        // per shape touched, scaled by that shape (square = 5, circle = 50, ...)
+  const DRAGON_BONUS = 8;        // per shape touched, scaled by that shape (square = 5, circle = 50, ...)
   const DRAGON_MIN_SCALE = 5;
   const DRAGON_MAX_SCALE = 10;
 
@@ -297,11 +297,11 @@
   const MAN_SOURCES = ["man1.png"];              // save these next to index.html
   const SANDWICH_SOURCES = ["sandwich.png"];
 
-  const TREE_GROW_MS = 3 * 60 * 1000;  // play time needed for an apple
+  const TREE_GROW_MS = 2.5 * 60 * 1000;  // play time needed for an apple
   const TREE_START_SCALE = 0.35;
   const APPLE_MULT = 3;
 
-  const FIRST_LEVEL_MIN_MS = 60 * 1000;  // you can't leave Earth before this much play time
+  const FIRST_LEVEL_MIN_MS = 30 * 1000;  // you can't leave Earth before this much play time
 
   // Levels are score milestones (Earth also has the timer above). Once reached, a level is kept.
   // Tuned so reaching the Sun takes roughly 30 minutes with hearts and apples.
@@ -335,8 +335,8 @@
   const SPAM_PENALTY_CAP = 100;
 
   // Soft cap: past this score, every gain is scaled down logarithmically
-  const SOFT_CAP = 100000000000;
-  const SOFT_CAP_STEEPNESS = 0.25;
+  const SOFT_CAP = 1000000000000;
+  const SOFT_CAP_STEEPNESS = 0.1;
 
   // ---- shop: shapes and prices ----
   const HEART = "polygon(" + Array.from({ length: 40 }, (_, i) => {
