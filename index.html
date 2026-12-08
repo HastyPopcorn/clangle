@@ -169,8 +169,11 @@
   const SHARK_PENALTY = 25;     // points lost per square eaten
   const SHARK_BOUNTY = 25;      // points for tapping a shark
 
-  const GNOME_EVERY_MS = 10000;
-  const GNOME_MAX_POINTS = 1000;  // random between -1000 and +1000
+  const GNOME_MIN_DELAY_MS = 5000;    // next gnome arrives after a random 5...
+  const GNOME_MAX_DELAY_MS = 200000;  // ...to 200 seconds
+  const GNOME_MIN_POINTS = 10;        // jolly gnomes give, scary gnomes take,
+  const GNOME_MAX_POINTS = 10000;     // a random 10 to 10,000 points
+  const SCARY_GNOME_CHANCE = 0.5;
   const GNOME_TEXT = "hello bro...";
 
   // Anti-spam: too many presses within the window costs points, growing the longer you keep it up
@@ -1073,7 +1076,7 @@
   }
 
   // ---- the gnome ----
-  const GNOME_SVG = `
+  const gnomeSvg = scary => `
     <svg viewBox="0 0 300 440" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
       <ellipse cx="108" cy="425" rx="42" ry="16" fill="#5b3a29"/>
       <ellipse cx="192" cy="425" rx="42" ry="16" fill="#5b3a29"/>
@@ -1086,32 +1089,45 @@
       <ellipse cx="178" cy="246" rx="34" ry="17" fill="#fafafa" stroke="#d9d9d9" stroke-width="3"/>
       <circle cx="150" cy="226" r="24" fill="#ef8f8f"/>
       <circle cx="142" cy="219" r="6" fill="#f7baba"/>
-      <circle cx="118" cy="198" r="8" fill="#1b1b1b"/>
-      <circle cx="182" cy="198" r="8" fill="#1b1b1b"/>
+      ${scary ? `
+      <circle cx="118" cy="209" r="15" fill="#ff0000" opacity="0.35"/>
+      <circle cx="182" cy="209" r="15" fill="#ff0000" opacity="0.35"/>` : ""}
+      <circle cx="118" cy="209" r="8" fill="${scary ? "#ff0000" : "#1b1b1b"}"/>
+      <circle cx="182" cy="209" r="8" fill="${scary ? "#ff0000" : "#1b1b1b"}"/>
       <path d="M102 193 H134 M166 193 H198" stroke="#7a4a2b" stroke-width="7" stroke-linecap="round"/>
       <path d="M150 6 C176 70 226 120 248 178 C200 166 100 166 52 178 C74 120 124 70 150 6 Z" fill="#d62828"/>
       <path d="M44 180 C100 160 200 160 256 180 C256 194 244 198 150 198 C56 198 44 194 44 180 Z" fill="#a61c1c"/>
     </svg>`;
 
+  const randomInt = (min, max) => min + Math.floor(Math.random() * (max - min + 1)); // inclusive
+
   function spawnGnome() {
+    const scary = Math.random() < SCARY_GNOME_CHANCE;
     const gnome = document.createElement("div");
     gnome.className = "gnome";
-    gnome.innerHTML = `<div class="bubble">${GNOME_TEXT}</div>${GNOME_SVG}`;
+    gnome.innerHTML = `<div class="bubble">${GNOME_TEXT}</div>${gnomeSvg(scary)}`;
     gnome.addEventListener("animationend", () => gnome.remove());
     document.body.appendChild(gnome);
 
-    // Random integer from -1000 to +1000 (inclusive)
-    const delta = Math.floor(Math.random() * (GNOME_MAX_POINTS * 2 + 1)) - GNOME_MAX_POINTS;
+    // Jolly gnomes give points, scary gnomes take them
+    const delta = randomInt(GNOME_MIN_POINTS, GNOME_MAX_POINTS) * (scary ? -1 : 1);
     stats.gnomes++;
     const applied = updateScore(delta);
     stats.gnomePoints += applied;
     sfx.gnome(applied);
 
-    const text = applied > 0 ? `+${applied}` : applied < 0 ? `−${Math.abs(applied)}` : "±0";
-    const cls = applied > 0 ? "plus" : applied < 0 ? "minus" : "neutral";
-    popText(text, `${cls} big huge`, window.innerWidth / 2, window.innerHeight * 0.5);
+    popText((scary ? "−" : "+") + Math.abs(applied).toLocaleString(),
+            `${scary ? "minus" : "plus"} big huge`, window.innerWidth / 2, window.innerHeight * 0.5);
   }
-  setInterval(spawnGnome, GNOME_EVERY_MS);
+
+  // A fresh random wait before every visit
+  function scheduleGnome() {
+    setTimeout(() => {
+      spawnGnome();
+      scheduleGnome();
+    }, randomInt(GNOME_MIN_DELAY_MS, GNOME_MAX_DELAY_MS));
+  }
+  scheduleGnome();
 
   // ---- share ----
   function formatTime(ms) {
