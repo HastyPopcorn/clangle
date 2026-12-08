@@ -57,6 +57,8 @@
   .fish, .bat { pointer-events: none; }
   .shark { pointer-events: auto; cursor: pointer; touch-action: none; filter: drop-shadow(0 0 14px rgba(255, 0, 0, 0.8)); }
 
+  .dragon { position: fixed; left: 0; top: 0; z-index: 5; font-size: 96px; line-height: 1; pointer-events: none; user-select: none; will-change: transform; filter: drop-shadow(0 0 16px rgba(255, 140, 0, 0.9)); }
+
   #warning { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 8; display: none; max-width: calc(100% - 32px); box-sizing: border-box; padding: 12px 20px; font-size: 1.15rem; font-weight: 800; text-align: center; color: #fff; background: #d60000; border: 3px solid #fff; border-radius: 14px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.4); pointer-events: none; animation: pulse 0.5s ease-in-out infinite alternate; }
   @keyframes pulse { from { transform: translateX(-50%) scale(1); } to { transform: translateX(-50%) scale(1.06); } }
 
@@ -169,6 +171,12 @@
   const SHARK_PENALTY = 25;     // points lost per square eaten
   const SHARK_BOUNTY = 25;      // points for tapping a shark
 
+  const DRAGON_EVERY_MS = 14000;
+  const DRAGON_FLIGHT_MS = 7000;
+  const DRAGON_BONUS = 5;        // per shape touched, scaled by that shape (square = 5, circle = 50, ...)
+  const DRAGON_MIN_SCALE = 0.6;
+  const DRAGON_MAX_SCALE = 2.4;
+
   const GNOME_MIN_DELAY_MS = 5000;    // next gnome arrives after a random 5...
   const GNOME_MAX_DELAY_MS = 200000;  // ...to 200 seconds
   const GNOME_MIN_POINTS = 10;        // jolly gnomes give, scary gnomes take,
@@ -234,7 +242,7 @@
     score: 0, peak: 0, drawn: 0, wins: 0, losses: 0, horses: 0,
     fish: 0, fishCaught: 0, squaresLost: 0, sharksScared: 0,
     gnomes: 0, gnomePoints: 0, special: 0, ultra: 0, ultraBoosts: 0, evil: 0,
-    spamHits: 0, spamLost: 0, history: []
+    spamHits: 0, spamLost: 0, dragons: 0, dragonTouches: 0, dragonPoints: 0, history: []
   };
 
   const ultra = { left: 0 };
@@ -383,6 +391,27 @@
       } else {
         tone(440, 0.3, { type: "sine", vol: 0.15, delay: t });
       }
+    },
+    dragonRoar() {
+      tone(180, 1.1, { to: 50, type: "sawtooth", vol: 0.22 });
+      tone(191, 1.1, { to: 57, type: "square", vol: 0.1 });
+      noise(1.1, 0.28, 0, 450, 0.7);
+    },
+    dragonFlap() { noise(0.16, 0.22, 0, 220, 1); },
+    dragonScreech() {
+      const f = 900 + Math.random() * 700;
+      tone(f, 0.18, { to: f * 2, type: "sawtooth", vol: 0.09 });
+      tone(f * 2, 0.3, { to: f * 0.7, type: "sawtooth", vol: 0.08, delay: 0.18 });
+    },
+    dragonGrowl() {
+      for (let i = 0; i < 7; i++) tone(95, 0.08, { to: 65, type: "sawtooth", vol: 0.16, delay: i * 0.07 });
+    },
+    dragonFire() {
+      noise(0.7, 0.3, 0, 1100, 0.4);
+      noise(0.7, 0.2, 0.05, 2600, 0.6);
+    },
+    dragonTouch() {
+      [1318.5, 1760, 2093].forEach((f, i) => tone(f, 0.1, { type: "triangle", vol: 0.16, delay: i * 0.05 }));
     },
     clear() { noise(0.35, 0.2, 0, 1500, 0.5); },
     spam() {
@@ -1008,6 +1037,98 @@
     setTimeout(() => removeSwimmer(s), 800);
   }
 
+  // ---- the dragon: swoops around, grows and shrinks, and pays out for every shape it touches ----
+  let dragonActive = false;
+
+  // Smooth curve through the waypoints (Catmull-Rom)
+  function curve(p0, p1, p2, p3, t) {
+    return 0.5 * (2 * p1 + (p2 - p0) * t +
+      (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t +
+      (3 * p1 - p0 - 3 * p2 + p3) * t * t * t);
+  }
+
+  function spawnDragon() {
+    if (dragonActive || document.hidden) return;
+    dragonActive = true;
+    stats.dragons++;
+
+    const w = window.innerWidth, h = window.innerHeight;
+    const fromLeft = Math.random() < 0.5;
+    const randY = () => h * (0.1 + Math.random() * 0.8);
+    // in from one side, alternate high and low dives across the screen, out the other side
+    const high = Math.random() < 0.5;
+    const points = [{ x: -250, y: randY() }];
+    for (let i = 0; i < 5; i++) {
+      points.push({
+        x: w * (0.1 + 0.2 * i + (Math.random() - 0.5) * 0.25),
+        y: h * ((i % 2 === 0) === high ? 0.12 + Math.random() * 0.2 : 0.68 + Math.random() * 0.2)
+      });
+    }
+    points.push({ x: w + 250, y: randY() });
+    if (!fromLeft) points.forEach(p => (p.x = w - p.x));
+
+    const el = document.createElement("div");
+    el.className = "dragon";
+    el.textContent = "🐉";
+    document.body.appendChild(el);
+    const halfW = el.offsetWidth / 2, halfH = el.offsetHeight / 2;
+
+    const touched = new Set(); // each shape pays once per visit
+    const start = performance.now();
+    let lastX = points[0].x, facing = fromLeft ? -1 : 1; // the emoji faces left by default
+    let nextFlap = 0, nextNoise = 1300;
+    sfx.dragonRoar();
+
+    function fly(now) {
+      const elapsed = Math.max(0, now - start);
+      if (elapsed >= DRAGON_FLIGHT_MS) {
+        el.remove();
+        dragonActive = false;
+        return;
+      }
+
+      const along = (elapsed / DRAGON_FLIGHT_MS) * (points.length - 1);
+      const i = Math.floor(along), t = along - i;
+      const at = k => points[Math.min(points.length - 1, Math.max(0, k))];
+      const [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
+      const x = curve(a.x, b.x, c.x, d.x, t);
+      const y = curve(a.y, b.y, c.y, d.y, t);
+
+      const mid = (DRAGON_MIN_SCALE + DRAGON_MAX_SCALE) / 2;
+      const scale = mid + (DRAGON_MAX_SCALE - mid) * Math.sin(elapsed / 280);
+      if (Math.abs(x - lastX) > 0.5) facing = x > lastX ? -1 : 1;
+      lastX = x;
+      const tilt = Math.sin(elapsed / 180) * 12;
+      el.style.transform =
+        `translate(${x - halfW}px, ${y - halfH}px) rotate(${tilt}deg) scale(${scale * facing}, ${scale})`;
+
+      if (elapsed >= nextFlap) { sfx.dragonFlap(); nextFlap = elapsed + 380; }
+      if (elapsed >= nextNoise) {
+        const sounds = [sfx.dragonRoar, sfx.dragonScreech, sfx.dragonGrowl, sfx.dragonFire];
+        sounds[Math.floor(Math.random() * sounds.length)]();
+        nextNoise = elapsed + 700 + Math.random() * 600;
+      }
+
+      const body = shrink(el.getBoundingClientRect(), 0.2);
+      for (const sq of squares) {
+        if (touched.has(sq)) continue;
+        const r = sq.getBoundingClientRect();
+        if (!overlaps(body, r)) continue;
+        touched.add(sq);
+        const shape = SHAPES.find(s => s.id === sq._shape) || SHAPES[0];
+        const bonus = updateScore(DRAGON_BONUS * shape.points / 10);
+        stats.dragonTouches++;
+        stats.dragonPoints += bonus;
+        popText(`🐉 +${bonus.toLocaleString()}`, "plus big", r.left + r.width / 2, r.top + r.height / 2);
+        sfx.dragonTouch();
+      }
+
+      requestAnimationFrame(fly);
+    }
+    requestAnimationFrame(fly);
+  }
+  setInterval(spawnDragon, DRAGON_EVERY_MS);
+
   // ---- the world won't sit still: the map spins, flips, zooms, drifts and shifts colour ----
   const MAP_CHANGE_MS = 4000;
   const MAP_TWEEN_MS = 2200;
@@ -1165,6 +1286,7 @@
       `🦈 Squares eaten by sharks: ${s.squaresLost} 😱🍽️`,
       `😤 Sharks scared off: ${s.sharksScared} 💪🛡️`,
       `🧙 Gnome visits: ${s.gnomes} 🍄 (net ${s.gnomePoints >= 0 ? "+" : "−"}${Math.abs(s.gnomePoints)} pts) 🎰🎲`,
+      `🐉 Dragon visits: ${s.dragons}, shapes touched: ${s.dragonTouches} (+${s.dragonPoints.toLocaleString()} pts) 🔥✨`,
       `🖱️ Spam clicks punished: ${s.spamHits} (−${s.spamLost} pts) 🚫😤`,
       ...(gainMultiplier(s.score) < 1
         ? [`📉 Gains now ×${gainMultiplier(s.score).toFixed(2)} (past ${SOFT_CAP.toLocaleString()}!) 🧗🏔️`]
