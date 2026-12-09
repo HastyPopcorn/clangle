@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CLANGY WHAMMY</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Arimo&family=Tinos&family=Courier+Prime&family=Comic+Neue&family=Anton&family=Gelasio&family=Fira+Sans&family=Pacifico&family=Permanent+Marker&family=Orbitron&family=Lobster&family=Indie+Flower&family=Bungee&family=Bangers&family=Caveat&family=Black+Ops+One&family=Cinzel+Decorative&family=Creepster&family=Luckiest+Guy&family=Fascinate&family=Great+Vibes&family=Satisfy&family=VT323&family=Shadows+Into+Light&family=Special+Elite&family=Nosifer&family=Righteous&family=Kalam&family=Fredoka&family=Gochi+Hand&family=Share+Tech+Mono&family=EB+Garamond&family=Alfa+Slab+One&family=Open+Sans&display=swap">
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #fff; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 
@@ -135,7 +136,7 @@
   @media (max-height: 500px) { .sandman.left { left: 170px; } } /* clear of the menu buttons */
 
   /* boss fight and ending */
-  #bgBtn { top: 108px; left: 130px; }
+  #bgBtn { top: 108px; left: 142px; }
   #bgBtn[hidden] { display: none; }
   .arena, .finish { position: fixed; inset: 0; z-index: 14; overflow: hidden; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; }
   .arena { background: rgba(30, 0, 0, 0.45); }
@@ -175,6 +176,47 @@
   #treeLabel { position: absolute; left: 50%; top: 100%; transform: translateX(-50%); margin-top: -4px; padding: 2px 8px; font-size: 0.72rem; font-weight: 700; white-space: nowrap; color: #fff; background: rgba(0, 0, 0, 0.55); border-radius: 999px; }
   #apple { position: absolute; left: 62%; top: 38%; display: none; width: 56px; height: 56px; padding: 0; font-size: 40px; line-height: 1; background: radial-gradient(circle, rgba(255, 235, 120, 0.95), rgba(255, 235, 120, 0) 70%); border: 0; border-radius: 50%; cursor: pointer; pointer-events: auto; touch-action: manipulation; animation: applebob 0.7s ease-in-out infinite alternate; }
   @keyframes applebob { from { transform: translate(-50%, -50%) scale(1); } to { transform: translate(-50%, -50%) scale(1.18); } }
+
+  /* bonus entities */
+  .ambient { position: fixed; left: 0; z-index: 11; width: clamp(70px, 18vw, 130px); height: clamp(70px, 18vw, 130px); display: flex; align-items: center; justify-content: center; font-size: clamp(54px, 14vw, 100px); line-height: 1; background-size: contain; background-position: center; background-repeat: no-repeat; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; will-change: transform; filter: drop-shadow(0 0 8px #ffe066); }
+  .ambient span { position: absolute; bottom: -8px; left: 50%; transform: translateX(-50%); padding: 1px 8px; font-size: 0.85rem; color: #3a2a00; background: #ffe066; border-radius: 999px; }
+
+  /* a different font for everything, just for fun */
+  #score { font-family: Arial, Arimo, sans-serif; }
+  #level { font-family: "Times New Roman", Tinos, serif; }
+  #stopwatch { font-family: "Courier New", "Courier Prime", monospace; }
+  #shopBtn { font-family: "Comic Sans MS", "Comic Neue", cursive; }
+  #optionsBtn { font-family: Impact, Anton, sans-serif; }
+  #statsBtn { font-family: Georgia, Gelasio, serif; }
+  #bgBtn { font-family: "Trebuchet MS", "Fira Sans", sans-serif; }
+  #shopPanel { font-family: Pacifico, cursive; }
+  #optionsPanel { font-family: "Permanent Marker", cursive; }
+  #statsPanel { font-family: Orbitron, sans-serif; }
+  #bgPanel { font-family: Lobster, cursive; }
+  #hint { font-family: Papyrus, "Indie Flower", fantasy; }
+  #reset { font-family: Bungee, sans-serif; }
+  #share { font-family: Bangers, sans-serif; }
+  #toast { font-family: Caveat, cursive; }
+  #warning { font-family: "Black Ops One", sans-serif; }
+  #ultra { font-family: "Cinzel Decorative", serif; }
+  #evilText { font-family: Creepster, fantasy; }
+  .delta { font-family: "Luckiest Guy", sans-serif; }
+  .levelup b { font-family: Fascinate, fantasy; }
+  .levelup span { font-family: "Great Vibes", cursive; }
+  #treeLabel { font-family: Satisfy, cursive; }
+  .loot { font-family: VT323, monospace; }
+  .sandman .says { font-family: "Shadows Into Light", cursive; }
+  .puffer-tag { font-family: "Special Elite", serif; }
+  .bossbar { font-family: Nosifer, fantasy; }
+  .finish h2 { font-family: Righteous, sans-serif; }
+  .finish p { font-family: Kalam, cursive; }
+  .finish button { font-family: Fredoka, sans-serif; }
+  .gnome .bubble { font-family: "Gochi Hand", cursive; }
+  #error { font-family: "Share Tech Mono", monospace; }
+  #credit { font-family: "EB Garamond", Garamond, serif; }
+  .badge { font-family: "Alfa Slab One", serif; }
+  .ambient span { font-family: Rockwell, "Alfa Slab One", serif; }
+  #epilepsy { font-family: Verdana, "Open Sans", sans-serif; }
 </style>
 </head>
 <body>
@@ -284,6 +326,17 @@
   const FISH_BONUS = 300;       // base fish value; scaled by the catching shape (square = 100, circle = 1,000, ...)
   const MOBS_EVERY_MS = 12000;  // ambient creatures, different on each level, purely cosmetic
 
+  // Tap these for a share of your current points. Each runs on its own timer. Save the PNGs next to index.html.
+  const AMBIENTS = [
+    { src: "ambient1.png", share: 0.1, emoji: "①" },
+    { src: "ambient2.png", share: 0.2, emoji: "②" },
+    { src: "ambient3.png", share: 0.3, emoji: "③" },
+    { src: "ambient4.png", share: 0.4, emoji: "④" }
+  ];
+  const AMBIENT_MIN_DELAY_MS = 10_000;
+  const AMBIENT_MAX_DELAY_MS = 300_000;
+  const AMBIENT_CROSS_MS = 8000;  // time to drift across the screen
+
   const BOSS_HITS = 50;
   const BOSS_LAP_MS = 4000;     // one circuit of the screen
   const BOSS_SOURCES = ["rat.png"]; // save next to index.html
@@ -333,24 +386,21 @@
   const MAN_SOURCES = ["man1.png"];              // save these next to index.html
   const SANDWICH_SOURCES = ["sandwich.png"];
 
-  // Stats shop: each upgrade has tiers costing 10,000, then 5x more each time, up to 50 trillion
+  // Stats shop: tier prices start at 10,000 and triple each time, with no ceiling.
+  // Only upgrades with a natural limit (100% odds, a tiny pufferfish) have a last tier ("max").
   const UPGRADE_BASE_PRICE = 10_000;
-  const UPGRADE_PRICE_MULT = 5;
-  const UPGRADE_MAX_PRICE = 50_000_000_000_000;
-  const UPGRADE_PRICES = [];
-  for (let price = UPGRADE_BASE_PRICE; ; price *= UPGRADE_PRICE_MULT) {
-    UPGRADE_PRICES.push(Math.min(price, UPGRADE_MAX_PRICE));
-    if (price >= UPGRADE_MAX_PRICE) break;
-  }
+  const UPGRADE_PRICE_MULT = 3;
+  const LIMITED_TIERS = 15;
+  const upgradePrice = (u, tier) => tier < (u.max || Infinity) ? UPGRADE_BASE_PRICE * UPGRADE_PRICE_MULT ** tier : undefined;
   // "step" is the effect of one tier
   const UPGRADES = [
     // odds: each tier removes an equal share of every shape's losing chance; the last tier = always positive
-    { id: "odds",     icon: "🎲", name: "Better odds",           step: 1 / UPGRADE_PRICES.length,
+    { id: "odds",     icon: "🎲", name: "Better odds",           step: 1 / LIMITED_TIERS, max: LIMITED_TIERS,
       effect: v => v >= 100 ? "shapes are never negative" : `${v}% fewer negative shapes` },
     { id: "tree",     icon: "🌳", name: "Faster tree",           step: 0.10, effect: v => `grows ${v}% faster` },
     { id: "rare",     icon: "🐠", name: "More rare fish",        step: 0.10, effect: v => `${v}% more often` },
     { id: "goblin",   icon: "👺", name: "Slower goblin",         step: 0.08, effect: v => `takes ${v}% longer` },
-    { id: "puffer",   icon: "🐡", name: "Smaller pufferfish",    step: 0.05, effect: v => `${v}% smaller` },
+    { id: "puffer",   icon: "🐡", name: "Smaller pufferfish",    step: 0.05, max: LIMITED_TIERS, effect: v => `${v}% smaller` },
     { id: "sandwich", icon: "🥪", name: "More sandwiches",       step: 0.10, effect: v => `${v}% more often` },
     { id: "dragon",   icon: "🐉", name: "Richer dragon",         step: 0.20, effect: v => `+${v}% dragon points` },
     { id: "fish",     icon: "🐟", name: "More fish (🐟 and 🐠)", step: 0.10, effect: v => `${v}% more often` }
@@ -366,22 +416,22 @@
   // Level 1 uses MAP_SOURCES. "paint" is shown if no image can be loaded.
   const commons = (file, width = 1920) =>
     `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(file).replace(/'/g, "%27")}?width=${width}`;
-  const SUN_AT = 1_120_000_000_000;
+  const SUN_AT = 850_000_000_000;
   const LEVELS = [
     { name: "Earth", icon: "🌍", mob: "🦋", at: 0 },
-    { name: "The Moon", icon: "🌙", mob: "🐇", at: 10_000_000, paint: "radial-gradient(circle, #cfcfcf, #4a4a4a)",
+    { name: "The Moon", icon: "🌙", mob: "🐇", at: 7_500_000, paint: "radial-gradient(circle, #cfcfcf, #4a4a4a)",
       sources: [commons("Solarsystemscope texture 2k moon.jpg"), commons("Moon texture.jpg")] },
-    { name: "Mars", icon: "🔴", mob: "👽", at: 175_000_000, paint: "radial-gradient(circle, #e0784a, #6b2410)",
+    { name: "Mars", icon: "🔴", mob: "👽", at: 130_000_000, paint: "radial-gradient(circle, #e0784a, #6b2410)",
       sources: [commons("Solarsystemscope texture 2k mars.jpg")] },
-    { name: "Venus", icon: "🟡", mob: "🦎", at: 800_000_000, paint: "radial-gradient(circle, #ffd27a, #8a4b0f)",
+    { name: "Venus", icon: "🟡", mob: "🦎", at: 600_000_000, paint: "radial-gradient(circle, #ffd27a, #8a4b0f)",
       sources: [commons("Solarsystemscope texture 2k venus surface.jpg"), commons("Venus globe.jpg")] },
-    { name: "Mercury", icon: "🪨", mob: "🦂", at: 20_000_000_000, paint: "radial-gradient(circle, #b9aea3, #3f3933)",
+    { name: "Mercury", icon: "🪨", mob: "🦂", at: 15_000_000_000, paint: "radial-gradient(circle, #b9aea3, #3f3933)",
       sources: [commons("Mercury - complete mono basemap 2500mpp equirectangular.png"), commons("Mercury in true color.jpg", 960)] },
-    { name: "Jupiter", icon: "🟠", mob: "🦑", at: 60_000_000_000, paint: "repeating-linear-gradient(#d9b38c 0 8%, #a8704a 8% 14%, #efe0c8 14% 20%)",
+    { name: "Jupiter", icon: "🟠", mob: "🦑", at: 45_000_000_000, paint: "repeating-linear-gradient(#d9b38c 0 8%, #a8704a 8% 14%, #efe0c8 14% 20%)",
       sources: [commons("Solarsystemscope texture 2k jupiter.jpg")] },
-    { name: "Saturn", icon: "🪐", mob: "🛸", at: 170_000_000_000, paint: "repeating-linear-gradient(#e8d29a 0 10%, #bfa066 10% 18%)",
+    { name: "Saturn", icon: "🪐", mob: "🛸", at: 125_000_000_000, paint: "repeating-linear-gradient(#e8d29a 0 10%, #bfa066 10% 18%)",
       sources: [commons("Solarsystemscope texture 8k saturn.jpg"), commons("Saturn during Equinox.jpg")] },
-    { name: "Neptune", icon: "🔵", mob: "🐙", at: 405_000_000_000, paint: "radial-gradient(circle, #6ea8ff, #10256b)",
+    { name: "Neptune", icon: "🔵", mob: "🐙", at: 300_000_000_000, paint: "radial-gradient(circle, #6ea8ff, #10256b)",
       sources: [commons("Neptune Voyager2 color calibrated.png", 960), commons("Neptune Full.jpg")] },
     { name: "The Sun", icon: "☀️", mob: "☄️", at: SUN_AT, paint: "radial-gradient(circle, #fff3a0, #ff7a00 45%, #5a0d00)",
       sources: [commons("The Sun by the Atmospheric Imaging Assembly of NASA's Solar Dynamics Observatory - 20100819.jpg")] },
@@ -470,7 +520,7 @@
     fish: 0, fishCaught: 0, squaresLost: 0, sharksScared: 0,
     gnomes: 0, gnomePoints: 0, special: 0, ultra: 0, ultraBoosts: 0, evil: 0,
     spamHits: 0, spamLost: 0, dragons: 0, dragonTouches: 0, dragonPoints: 0,
-    goblins: 0, goblinsCaught: 0, goblinThefts: 0, apples: 0, puffers: 0, sandwiches: 0, history: []
+    goblins: 0, goblinsCaught: 0, goblinThefts: 0, apples: 0, puffers: 0, sandwiches: 0, ambients: 0, history: []
   };
 
   let level = 0;             // index into LEVELS
@@ -567,13 +617,14 @@
     src.start(t0);
   }
 
-  function speak(text) {
+  function speak(text, { pitch = 0.1, rate = 0.6 } = {}) { // default: deep voice
     if (muted || !audioUnlocked || !("speechSynthesis" in window)) return;
     try {
       speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(text);
-      u.pitch = 0.1;  // deep voice
-      u.rate = 0.6;
+      u.pitch = pitch;
+      u.rate = rate;
+      u.volume = 1;     // as loud as the browser allows
       speechSynthesis.speak(u);
     } catch (_) {}
   }
@@ -581,9 +632,32 @@
   const sfx = {
     win()  { [523.25, 659.25, 783.99].forEach((f, i) => tone(f, 0.14, { type: "triangle", vol: 0.22, delay: i * 0.09 })); },
     lose() { [392, 329.63, 261.63].forEach((f, i) => tone(f, 0.18, { type: "sawtooth", vol: 0.1, delay: i * 0.12 })); },
-    horse() {
-      tone(520, 0.25, { to: 1000, type: "sawtooth", vol: 0.1 });
-      tone(1000, 0.4, { to: 330, type: "sawtooth", vol: 0.1, delay: 0.25 });
+    horse() { // a whinny: a high, quavering cry that falls away, then a snort
+      if (!canPlay()) return;
+      const t0 = audioCtx.currentTime, len = 1.4;
+      const voice = audioCtx.createOscillator(), quaver = audioCtx.createOscillator();
+      const depth = audioCtx.createGain(), filter = audioCtx.createBiquadFilter(), g = audioCtx.createGain();
+      voice.type = "sawtooth";
+      voice.frequency.setValueAtTime(700, t0);
+      voice.frequency.exponentialRampToValueAtTime(1500, t0 + 0.18);
+      voice.frequency.exponentialRampToValueAtTime(320, t0 + len);
+      quaver.frequency.setValueAtTime(14, t0);
+      quaver.frequency.linearRampToValueAtTime(9, t0 + len);
+      depth.gain.setValueAtTime(40, t0);
+      depth.gain.linearRampToValueAtTime(190, t0 + len * 0.5);
+      depth.gain.linearRampToValueAtTime(60, t0 + len);
+      quaver.connect(depth).connect(voice.frequency);
+      filter.type = "bandpass";
+      filter.frequency.value = 1500;
+      filter.Q.value = 0.9;
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(0.4, t0 + 0.08);
+      g.gain.setValueAtTime(0.35, t0 + len * 0.6);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + len);
+      voice.connect(filter).connect(g).connect(audioCtx.destination);
+      voice.start(t0); quaver.start(t0);
+      voice.stop(t0 + len); quaver.stop(t0 + len);
+      noise(0.3, 0.2, len, 500, 0.7);
     },
     special() {
       [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, 0.16, { type: "square", vol: 0.12, delay: i * 0.1 }));
@@ -922,7 +996,7 @@
   const upgradeItems = [];
 
   function buyUpgrade(u) {
-    const price = UPGRADE_PRICES[tiers[u.id]];
+    const price = upgradePrice(u, tiers[u.id]);
     if (price === undefined || goblinHolding !== null || stats.score < price) return;
     tiers[u.id]++;
     updateScore(-price);
@@ -952,21 +1026,21 @@
   }
 
   function renderUpgrades() {
-    const max = UPGRADE_PRICES.length;
     for (const { u, btn, title, detail, status } of upgradeItems) {
       const tier = tiers[u.id];
-      const price = UPGRADE_PRICES[tier];
+      const price = upgradePrice(u, tier);
+      const maxed = price === undefined;
       const pct = t => Math.round(t * u.step * 100);
       title.textContent = `${u.icon} ${u.name}`;
-      detail.textContent = `Tier ${tier}/${max} · ` +
-        (tier < max ? `next: ${u.effect(pct(tier + 1))}` : u.effect(pct(tier)));
-      status.textContent = tier < max ? `${big(price)} pts` : "✅ Maxed";
-      btn.disabled = tier >= max || goblinHolding !== null || stats.score < price;
+      detail.textContent = `Tier ${tier}${u.max ? "/" + u.max : ""} · ` +
+        (maxed ? u.effect(pct(tier)) : `next: ${u.effect(pct(tier + 1))}`);
+      status.textContent = maxed ? "✅ Maxed" : `${big(price)} pts`;
+      btn.disabled = maxed || goblinHolding !== null || stats.score < price;
     }
     // "!" only while there is something you can afford right now
     const canBuy = price => goblinHolding === null && price !== undefined && stats.score >= price;
     shopBadge.hidden = !SHAPES.some(shape => !owned.has(shape.id) && canBuy(shape.price));
-    statsBadge.hidden = !UPGRADES.some(u => canBuy(UPGRADE_PRICES[tiers[u.id]]));
+    statsBadge.hidden = !UPGRADES.some(u => canBuy(upgradePrice(u, tiers[u.id])));
   }
 
   function renderMenus() {
@@ -1973,6 +2047,7 @@
     says.className = "says";
     says.textContent = "i want moldy sandwich";
     man.appendChild(says);
+    speak("I WANT MOLDY SANDWICH!", { pitch: 1.1, rate: 0.9 });
     const food = picture("sandwich", sandwichUrl, "🥪");
     food.setAttribute("aria-label", "Sandwich: drag it to the man");
     document.body.append(man, food);
@@ -2139,6 +2214,61 @@
     togglePanel(bgPanel);
   });
 
+  // Phones only allow speech once it has been started by a tap, so prime it with silence
+  document.addEventListener("pointerdown", () => {
+    try {
+      const quiet = new SpeechSynthesisUtterance(" ");
+      quiet.volume = 0;
+      speechSynthesis.speak(quiet);
+    } catch (_) {}
+  }, { once: true, capture: true });
+
+  // ---- bonus entities ----
+  AMBIENTS.forEach(a => loadFirst([a.src]).then(url => (a.url = url)).catch(() => {}));
+
+  function scheduleAmbient(a) {
+    setTimeout(() => {
+      if (!document.hidden && !bossFight) spawnAmbient(a);
+      scheduleAmbient(a);
+    }, randomInt(AMBIENT_MIN_DELAY_MS, AMBIENT_MAX_DELAY_MS));
+  }
+
+  function spawnAmbient(a) {
+    const el = picture("ambient", a.url, a.emoji);
+    el.setAttribute("role", "button");
+    el.setAttribute("aria-label", `Tap for +${a.share * 100}% points`);
+    const tag = document.createElement("span");
+    tag.textContent = `+${a.share * 100}%`;
+    el.appendChild(tag);
+    document.body.appendChild(el);
+
+    const w = window.innerWidth, h = window.innerHeight, size = el.offsetWidth;
+    el.style.top = 90 + Math.random() * Math.max(20, h - size - 220) + "px";
+    const fromLeft = Math.random() < 0.5;
+    const x0 = fromLeft ? -size : w, x1 = fromLeft ? w : -size;
+    const drift = el.animate([0, 0.25, 0.5, 0.75, 1].map((t, i) =>
+      ({ transform: `translate(${x0 + (x1 - x0) * t}px, ${i % 2 ? 24 : -24}px)` })), { duration: AMBIENT_CROSS_MS });
+    drift.onfinish = () => el.remove();
+
+    el.addEventListener("pointerdown", e => {
+      e.preventDefault();
+      e.stopPropagation(); // a tap here never draws a shape
+      ensureAudio();
+      if (goblinHolding !== null) return showToast("👺 Catch the goblin first!");
+      const r = el.getBoundingClientRect();
+      const bonus = stats.score > 0 ? Math.round(stats.score * a.share) : 0;
+      stats.score += bonus; // an exact percentage: the soft cap doesn't apply
+      if (stats.score > stats.peak) stats.peak = stats.score;
+      stats.ambients++;
+      drift.pause();
+      el.remove();
+      renderScore();
+      sfx.coin();
+      popText(bonus ? `+${a.share * 100}%! +${big(bonus)}` : "Nothing to boost yet!",
+              bonus ? "plus big" : "neutral", Math.min(Math.max(120, r.left + r.width / 2), window.innerWidth - 120), r.top + r.height / 2);
+    });
+  }
+
   // ---- start: epilepsy warning first, then the game ----
   const epilepsy = document.getElementById("epilepsy");
 
@@ -2155,6 +2285,7 @@
     scheduleGold();
     schedulePuffer();
     scheduleSandwich();
+    AMBIENTS.forEach(scheduleAmbient);
     treeLast = performance.now();
     setInterval(growTree, 250);
     epilepsy.close();
@@ -2219,6 +2350,7 @@
         ? `🗺️ Last shapes: ${s.history.slice(-10).join("")}` : ""],
       [8.5, `🥪 Sandwiches delivered: ${s.sandwiches} 😋`],
       [7.5, `📊 Upgrade tiers bought: ${Object.values(tiers).reduce((a, b) => a + b, 0)} 🔧`],
+      [9.5, `✨ Bonus friends tapped: ${s.ambients} 🎁`],
       [0, link ? `🎲 TELL YOUR FRIENDS!!!!!!! Can you beat me? 👉 ${link}` : "🎲 Can you beat me? 👀"],
       [22, "sometimes i think that i live outside of god's image."],
       [23, "🌎🌍🌏🗺️🧭🐟🐴🟦"]
