@@ -178,7 +178,7 @@
   @keyframes applebob { from { transform: translate(-50%, -50%) scale(1); } to { transform: translate(-50%, -50%) scale(1.18); } }
 
   /* bonus entities */
-  .ambient { position: fixed; left: 0; z-index: 11; width: clamp(70px, 18vw, 130px); height: clamp(70px, 18vw, 130px); display: flex; align-items: center; justify-content: center; font-size: clamp(54px, 14vw, 100px); line-height: 1; background-size: contain; background-position: center; background-repeat: no-repeat; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; will-change: transform; filter: drop-shadow(0 0 8px #ffe066); }
+  .ambient { position: fixed; left: 0; z-index: 11; width: clamp(140px, 36vw, 260px); height: clamp(140px, 36vw, 260px); display: flex; align-items: center; justify-content: center; font-size: clamp(54px, 14vw, 100px); line-height: 1; background-size: contain; background-position: center; background-repeat: no-repeat; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; will-change: transform; filter: drop-shadow(0 0 8px #ffe066); }
   .ambient span { position: absolute; bottom: -8px; left: 50%; transform: translateX(-50%); padding: 1px 8px; font-size: 0.85rem; color: #3a2a00; background: #ffe066; border-radius: 999px; }
 
   /* a different font for everything, just for fun */
@@ -334,11 +334,11 @@
     { src: "ambient4.png", share: 0.4, emoji: "④" }
   ];
   const AMBIENT_MIN_DELAY_MS = 10_000;
-  const AMBIENT_MAX_DELAY_MS = 300_000;
-  const AMBIENT_CROSS_MS = 8000;  // time to drift across the screen
+  const AMBIENT_MAX_DELAY_MS = 40_000;
+  const AMBIENT_CROSS_MS = 10000;  // time to drift across the screen
 
   const BOSS_HITS = 50;
-  const BOSS_LAP_MS = 4000;     // one circuit of the screen
+  const BOSS_LAP_MS = 12000;     // one circuit of the screen
   const BOSS_SOURCES = ["rat.png"]; // save next to index.html
 
   const GOLD_MIN_DELAY_MS = 4000;      // rare 🐠 school: random 4 seconds...
@@ -397,13 +397,13 @@
     // odds: each tier removes an equal share of every shape's losing chance; the last tier = always positive
     { id: "odds",     icon: "🎲", name: "Better odds",           step: 1 / LIMITED_TIERS, max: LIMITED_TIERS,
       effect: v => v >= 100 ? "shapes are never negative" : `${v}% fewer negative shapes` },
-    { id: "tree",     icon: "🌳", name: "Faster tree",           step: 0.10, effect: v => `grows ${v}% faster` },
-    { id: "rare",     icon: "🐠", name: "More rare fish",        step: 0.10, effect: v => `${v}% more often` },
+    { id: "tree",     icon: "🌳", name: "Faster tree",           step: 0.30, effect: v => `grows ${v}% faster` },
+    { id: "rare",     icon: "🐠", name: "More rare fish",        step: 0.20, effect: v => `${v}% more often` },
     { id: "goblin",   icon: "👺", name: "Slower goblin",         step: 0.08, effect: v => `takes ${v}% longer` },
     { id: "puffer",   icon: "🐡", name: "Smaller pufferfish",    step: 0.05, max: LIMITED_TIERS, effect: v => `${v}% smaller` },
-    { id: "sandwich", icon: "🥪", name: "More sandwiches",       step: 0.10, effect: v => `${v}% more often` },
-    { id: "dragon",   icon: "🐉", name: "Richer dragon",         step: 0.20, effect: v => `+${v}% dragon points` },
-    { id: "fish",     icon: "🐟", name: "More fish (🐟 and 🐠)", step: 0.10, effect: v => `${v}% more often` }
+    { id: "sandwich", icon: "🥪", name: "More sandwiches",       step: 0.40, effect: v => `${v}% more often` },
+    { id: "dragon",   icon: "🐉", name: "Richer dragon",         step: 0.40, effect: v => `+${v}% dragon points` },
+    { id: "fish",     icon: "🐟", name: "More fish (🐟 and 🐠)", step: 0.20, effect: v => `${v}% more often` }
   ];
 
   const TREE_GROW_MS = 2 * 60 * 1000;  // play time needed for an apple
@@ -2165,7 +2165,7 @@
       tone(300 + hits * 14, 0.09, { type: "square", vol: 0.14 });
       if (hits === BOSS_HITS) {
         sfx.levelUp();
-        rat.animate([{ opacity: 1, scale: "1" }, { opacity: 0, scale: "0.1", rotate: "720deg" }], { duration: 1100, fill: "forwards" });
+        rat.animate([{ opacity: 1, scale: "2" }, { opacity: 0, scale: "0.1", rotate: "720deg" }], { duration: 1100, fill: "forwards" });
         finishTime = playTime;
         setTimeout(() => { arena.remove(); showFinish(); }, 1200);
       }
