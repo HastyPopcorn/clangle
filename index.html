@@ -327,8 +327,8 @@
   const FINLAY_SOURCES = ["finlay.jpg"]; // save next to index.html
   const FINLAY_TITLE = "SUPER DUPER WOOHOO FINLAY MACCUISH GREEN SPECIAL";
 
-  const BEN_CHANCE = 0.001;     // base chance per shape for BEN: 0.1%...
-  const BEN_PITY_DRAWS = 300;   // ...rising evenly with every draw without one, certain after 300
+  const BEN_CHANCE = 0.0005;     // base chance per shape for BEN: 0.1%...
+  const BEN_PITY_DRAWS = 1000;   // ...rising evenly with every draw without one, certain after 300
   const BEN_MULT = 1.5;         // every stats-shop bonus, per BEN, stacking
   const BEN_SOURCES = ["ben.jpg"];   // save next to index.html
   const FLAG_SOURCES = ["flag.jpg"]; // the overlay
@@ -880,7 +880,7 @@
     const wait = level === 0 && left ? `<small>⏳ ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}</small>` : "";
     const boost = (goldStacks ? `<small>🐠 +${goldStacks * 10}% shape points</small>` : "") +
       (finlayStacks ? `<small>🟢 FINLAY ×${FINLAY_MULT ** finlayStacks} shape points</small>` : "") +
-      (benStacks ? `<small>🎸 BEN ×${+benBoost().toFixed(2)} shop bonuses</small>` : "");
+      (benStacks ? `<small>🧅 BEN ×${+benBoost().toFixed(2)} shop bonuses</small>` : "");
     const html = `${LEVELS[level].icon} Level ${level + 1}: ${LEVELS[level].name}` +
       (next ? `<small>Next: ${big(next.at)} pts</small>${wait}`
             : `<small>${finishTime !== null ? "🏆 Game finished!" : `🐀 Boss at ${big(BOSS_AT)} pts`}</small>`) + boost;
@@ -1237,7 +1237,7 @@
       pic.style.backgroundRepeat = "no-repeat";
     } else {
       pic.style.fontSize = Math.round(parseFloat(sq.style.width) * 0.6 || 60) + "px";
-      pic.textContent = "🎸";
+      pic.textContent = "🧅";
     }
     sq.appendChild(pic);
   }
@@ -1427,7 +1427,7 @@
     const benRoll = Math.random() < Math.min(1, BEN_CHANCE + (1 - BEN_CHANCE) * benMisses / BEN_PITY_DRAWS);
     if (!benRoll) benMisses++;
     if (benRoll) {
-      tag = "🎸";
+      tag = "🧅";
       benStacks++;
       benMisses = 0;
       stats.ben++;
@@ -1436,7 +1436,7 @@
       renderScore(); // shop numbers change
       sfx.instruments();
       cheers();
-      popText(`🎸 BEN! 🎺 ALL SHOP BONUSES ×${BEN_MULT ** benStacks}`, "plus big wrap", window.innerWidth / 2, window.innerHeight * 0.3);
+      popText(`🧅 BEN! 🎺 ALL SHOP BONUSES ×${BEN_MULT ** benStacks}`, "plus big wrap", window.innerWidth / 2, window.innerHeight * 0.3);
     } else if (Math.random() < FINLAY_CHANCE) {
       tag = "🟢";
       finlayStacks++;
@@ -2630,7 +2630,7 @@
       [14, `🛍️ Shapes owned: ${owned.size}/${SHAPES.length} 🔺⭐`],
       [2, `✅ Wins: ${s.wins} · ❌ Losses: ${s.losses}`],
       [17, `🐴 Horses spotted: ${s.horses} 🏇🌾`],
-      [2.6, `🎸 BEN: ${s.ben} (shop bonuses ×${+(BEN_MULT ** benStacks).toFixed(2)}) 🦠`],
+      [2.6, `🧅 BEN: ${s.ben} (shop bonuses ×${+(BEN_MULT ** benStacks).toFixed(2)}) 🦠`],
       [2.5, `🟢 ${FINLAY_TITLE}: ${s.finlay} (×${FINLAY_MULT ** finlayStacks} shapes) 🥳🎉`],
       [11, `🌟 ULTRA PERRY WADE SPECIAL: ${s.special} (+${SPECIAL_BONUS} each!) 🤩💎`],
       [10, `👑 DAN CARRIGAN ULTRA SPECIAL: ${s.ultra} found, ${s.ultraBoosts} boosted (×${ULTRA_MULT}!) 🤯`],
