@@ -35,7 +35,7 @@
   #share:hover { transform: translateX(-50%) scale(1.06); box-shadow: 0 12px 34px rgba(0, 0, 0, 0.45); }
   #share:active { transform: translateX(-50%) scale(0.97); }
 
-  #toast { position: fixed; bottom: 120px; left: 50%; transform: translateX(-50%); z-index: 7; padding: 10px 18px; font-size: 1rem; font-weight: 600; color: #fff; background: rgba(0, 0, 0, 0.8); border-radius: 12px; opacity: 0; pointer-events: none; transition: opacity 0.25s ease; text-align: center; }
+  #toast { position: fixed; bottom: 120px; left: 50%; transform: translateX(-50%); z-index: 15; padding: 10px 18px; font-size: 1rem; font-weight: 600; color: #fff; background: rgba(0, 0, 0, 0.8); border-radius: 12px; opacity: 0; pointer-events: none; transition: opacity 0.25s ease; text-align: center; }
   #toast.show { opacity: 1; }
 
   #error { position: fixed; top: 130px; left: 50%; transform: translateX(-50%); z-index: 3; display: none; padding: 8px 14px; font-size: 0.85rem; color: #7a1f1f; background: #fde8e8; border-radius: 8px; text-align: center; }
@@ -53,8 +53,8 @@
     100% { opacity: 0; transform: translate(-50%, -160%) scale(1); }
   }
 
-  .fish, .shark, .bat { position: fixed; left: 0; z-index: 5; line-height: 1; user-select: none; will-change: transform; }
-  .fish, .bat { pointer-events: none; }
+  .fish, .shark, .mob { position: fixed; left: 0; z-index: 5; line-height: 1; user-select: none; will-change: transform; }
+  .fish, .mob { pointer-events: none; }
   .puffer-tag { position: absolute; left: 50%; bottom: 100%; padding: 3px 8px; font-size: 12px; font-weight: 800; line-height: 1.2; white-space: nowrap; color: #fff; background: #d60000; border-radius: 999px; }
   .shark { pointer-events: auto; cursor: pointer; touch-action: none; filter: drop-shadow(0 0 14px rgba(255, 0, 0, 0.8)); }
 
@@ -134,6 +134,23 @@
   .sandwich:active { cursor: grabbing; }
   @media (max-height: 500px) { .sandman.left { left: 170px; } } /* clear of the menu buttons */
 
+  /* boss fight and ending */
+  #bgBtn { top: 108px; left: 130px; }
+  #bgBtn[hidden] { display: none; }
+  .arena, .finish { position: fixed; inset: 0; z-index: 14; overflow: hidden; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; }
+  .arena { background: rgba(30, 0, 0, 0.45); }
+  .bossbar { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); width: min(520px, calc(100vw - 28px)); color: #fff; font-weight: 900; text-align: center; text-shadow: 0 1px 4px #000; pointer-events: none; }
+  .bossbar .track { height: 22px; margin-top: 6px; overflow: hidden; background: #222; border: 3px solid #fff; border-radius: 999px; }
+  .bossbar .fill { height: 100%; width: 100%; background: linear-gradient(#ff5c5c, #b80000); transition: width 0.15s ease; }
+  .rat { position: absolute; left: 0; top: 0; width: clamp(96px, 28vmin, 220px); height: clamp(96px, 28vmin, 220px); display: flex; align-items: center; justify-content: center; font-size: clamp(76px, 22vmin, 180px); line-height: 1; cursor: crosshair; touch-action: none; will-change: transform; }
+  .rat::before { content: ""; position: absolute; inset: -16px; } /* forgiving tap area */
+  .rat .skin { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; background-size: contain; background-position: center; background-repeat: no-repeat; pointer-events: none; }
+  .finish { display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: min(12px, 2vh); padding: min(20px, 3vh) 20px; box-sizing: border-box; text-align: center; color: #fff; background: rgba(0, 0, 0, 0.85); overflow-y: auto; touch-action: auto; }
+  .finish h2 { margin: 0; font-size: min(clamp(2rem, 9vw, 4.5rem), 11vh); text-shadow: 0 0 24px #ffb703; }
+  .finish p { margin: 0; font-size: 1.15rem; font-weight: 700; }
+  .finish button { padding: 14px 28px; font: inherit; font-size: 1.15rem; font-weight: 800; color: #fff; background: linear-gradient(135deg, #ff4d8d, #ff9a3c); border: 3px solid #fff; border-radius: 999px; cursor: pointer; }
+  .finish button.free { background: #1f7a4d; }
+
   /* goblin */
   .goblin { position: fixed; left: 0; top: 0; z-index: 12; width: clamp(68px, 19vw, 104px); aspect-ratio: 5 / 6; cursor: pointer; touch-action: none; user-select: none; will-change: transform; filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.45)); }
   .goblin::before { content: ""; position: absolute; inset: -14px; }  /* bigger tap target */
@@ -176,6 +193,7 @@
   <button id="mute" type="button" aria-label="Mute sound">🔊</button>
   <button id="shopBtn" class="menu-btn" type="button">🛒 Shop<span class="badge" id="shopBadge" aria-label="You can afford a shape" hidden>!</span></button>
   <button id="optionsBtn" class="menu-btn" type="button">⚙️ Options</button>
+  <button id="bgBtn" class="menu-btn" type="button" hidden>🖼️ Backgrounds</button>
   <button id="statsBtn" class="menu-btn" type="button">📊 Stats shop<span class="badge" id="statsBadge" aria-label="You can afford an upgrade" hidden>!</span></button>
   <div id="shopPanel" class="panel">
     <div class="panel-head"><span>🛒 Shape shop</span><button class="close" type="button" aria-label="Close">✕</button></div>
@@ -187,6 +205,10 @@
   </div>
   <div id="statsPanel" class="panel">
     <div class="panel-head"><span>📊 Stats shop</span><button class="close" type="button" aria-label="Close">✕</button></div>
+    <div class="items"></div>
+  </div>
+  <div id="bgPanel" class="panel">
+    <div class="panel-head"><span>🖼️ Backgrounds</span><button class="close" type="button" aria-label="Close">✕</button></div>
     <div class="items"></div>
   </div>
   <div id="hint">Click and drag anywhere to draw a squares</div>
@@ -260,7 +282,11 @@
   const FISH_MIN_PX = 32;
   const FISH_MAX_PX = 112;
   const FISH_BONUS = 300;       // base fish value; scaled by the catching shape (square = 100, circle = 1,000, ...)
-  const BATS_EVERY_MS = 30000;  // purely cosmetic
+  const MOBS_EVERY_MS = 12000;  // ambient creatures, different on each level, purely cosmetic
+
+  const BOSS_HITS = 50;
+  const BOSS_LAP_MS = 4000;     // one circuit of the screen
+  const BOSS_SOURCES = ["rat.png"]; // save next to index.html
 
   const GOLD_MIN_DELAY_MS = 4000;      // rare 🐠 school: random 4 seconds...
   const GOLD_MAX_DELAY_MS = 200000;    // ...to 5 minutes apart
@@ -337,31 +363,54 @@
   const FIRST_LEVEL_MIN_MS = 30 * 1000;  // you can't leave Earth before this much play time
 
   // Levels are score milestones (Earth also has the timer above). Once reached, a level is kept.
-  // Tuned so reaching the Sun takes roughly 30 minutes with hearts and apples.
   // Level 1 uses MAP_SOURCES. "paint" is shown if no image can be loaded.
   const commons = (file, width = 1920) =>
     `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(file).replace(/'/g, "%27")}?width=${width}`;
+  const SUN_AT = 1_120_000_000_000;
   const LEVELS = [
-    { name: "Earth", icon: "🌍", at: 0 },
-    { name: "The Moon", icon: "🌙", at: 10_000_000, paint: "radial-gradient(circle, #cfcfcf, #4a4a4a)",
+    { name: "Earth", icon: "🌍", mob: "🦋", at: 0 },
+    { name: "The Moon", icon: "🌙", mob: "🐇", at: 10_000_000, paint: "radial-gradient(circle, #cfcfcf, #4a4a4a)",
       sources: [commons("Solarsystemscope texture 2k moon.jpg"), commons("Moon texture.jpg")] },
-    { name: "Mars", icon: "🔴", at: 175_000_000, paint: "radial-gradient(circle, #e0784a, #6b2410)",
+    { name: "Mars", icon: "🔴", mob: "👽", at: 175_000_000, paint: "radial-gradient(circle, #e0784a, #6b2410)",
       sources: [commons("Solarsystemscope texture 2k mars.jpg")] },
-    { name: "Venus", icon: "🟡", at: 800_000_000, paint: "radial-gradient(circle, #ffd27a, #8a4b0f)",
+    { name: "Venus", icon: "🟡", mob: "🦎", at: 800_000_000, paint: "radial-gradient(circle, #ffd27a, #8a4b0f)",
       sources: [commons("Solarsystemscope texture 2k venus surface.jpg"), commons("Venus globe.jpg")] },
-    { name: "Mercury", icon: "🪨", at: 20_000_000_000, paint: "radial-gradient(circle, #b9aea3, #3f3933)",
+    { name: "Mercury", icon: "🪨", mob: "🦂", at: 20_000_000_000, paint: "radial-gradient(circle, #b9aea3, #3f3933)",
       sources: [commons("Mercury - complete mono basemap 2500mpp equirectangular.png"), commons("Mercury in true color.jpg", 960)] },
-    { name: "Jupiter", icon: "🟠", at: 60_000_000_000, paint: "repeating-linear-gradient(#d9b38c 0 8%, #a8704a 8% 14%, #efe0c8 14% 20%)",
+    { name: "Jupiter", icon: "🟠", mob: "🦑", at: 60_000_000_000, paint: "repeating-linear-gradient(#d9b38c 0 8%, #a8704a 8% 14%, #efe0c8 14% 20%)",
       sources: [commons("Solarsystemscope texture 2k jupiter.jpg")] },
-    { name: "Saturn", icon: "🪐", at: 170_000_000_000, paint: "repeating-linear-gradient(#e8d29a 0 10%, #bfa066 10% 18%)",
+    { name: "Saturn", icon: "🪐", mob: "🛸", at: 170_000_000_000, paint: "repeating-linear-gradient(#e8d29a 0 10%, #bfa066 10% 18%)",
       sources: [commons("Solarsystemscope texture 8k saturn.jpg"), commons("Saturn during Equinox.jpg")] },
-    { name: "Neptune", icon: "🔵", at: 405_000_000_000, paint: "radial-gradient(circle, #6ea8ff, #10256b)",
+    { name: "Neptune", icon: "🔵", mob: "🐙", at: 405_000_000_000, paint: "radial-gradient(circle, #6ea8ff, #10256b)",
       sources: [commons("Neptune Voyager2 color calibrated.png", 960), commons("Neptune Full.jpg")] },
-    { name: "The Sun", icon: "☀️", at: 1_120_000_000_000, paint: "radial-gradient(circle, #fff3a0, #ff7a00 45%, #5a0d00)",
-      sources: [commons("The Sun by the Atmospheric Imaging Assembly of NASA's Solar Dynamics Observatory - 20100819.jpg")] }
+    { name: "The Sun", icon: "☀️", mob: "☄️", at: SUN_AT, paint: "radial-gradient(circle, #fff3a0, #ff7a00 45%, #5a0d00)",
+      sources: [commons("The Sun by the Atmospheric Imaging Assembly of NASA's Solar Dynamics Observatory - 20100819.jpg")] },
+    // beyond the Sun every level costs 15x the one before
+    { name: "Pillars of Creation", icon: "✨", mob: "🦉", at: SUN_AT * 15, credit: "NASA, ESA, Hubble Heritage", paint: "radial-gradient(circle, #d9a45b, #123b4a)",
+      sources: [commons("Pillars of creation 2014 HST WFC3-UVIS full-res denoised.jpg")] },
+    { name: "Orion Nebula", icon: "🌫️", mob: "🧚", at: SUN_AT * 15 ** 2, credit: "NASA, ESA, M. Robberto", paint: "radial-gradient(circle, #ffd9ec, #7a2b6b 45%, #12051f)",
+      sources: [commons("Orion Nebula - Hubble 2006 mosaic 18000.jpg")] },
+    { name: "Carina Nebula", icon: "🌠", mob: "🦄", at: SUN_AT * 15 ** 3, credit: "Carina Nebula image", paint: "radial-gradient(circle, #ffb36b, #1d4e63 55%, #060b18)",
+      sources: [commons("Carina Nebula.jpg")] },
+    { name: "Andromeda Galaxy", icon: "🌌", mob: "🚀", at: SUN_AT * 15 ** 4, credit: "Adam Evans (CC BY 2.0)", paint: "radial-gradient(ellipse, #fff1d0, #5a4a7a 30%, #05040f 70%)",
+      sources: [commons("Andromeda Galaxy (with h-alpha).jpg")] },
+    { name: "Whirlpool Galaxy", icon: "🌀", mob: "🛰️", at: SUN_AT * 15 ** 5, credit: "NASA, ESA", paint: "radial-gradient(circle, #ffe9c0, #35528f 35%, #04060f 70%)",
+      sources: [commons("Messier51 sRGB.jpg")] },
+    { name: "Black Hole", icon: "🕳️", mob: "👻", at: SUN_AT * 15 ** 6, credit: "Event Horizon Telescope (CC BY 4.0)", paint: "radial-gradient(circle, #000 18%, #ff8a1f 28%, #3a0d00 45%, #000 70%)",
+      sources: [commons("Black hole - Messier 87 crop max res.jpg")] }
   ];
 
   // Anti-spam: too many presses within the window costs points, growing the longer you keep it up
+  const BOSS_AT = LEVELS[LEVELS.length - 1].at * 15; // finishing level 15 summons the boss
+
+  // Quadrillions and up are written in words so they still fit on a phone
+  function big(n) {
+    for (const [size, word] of [[1e21, "sextillion"], [1e18, "quintillion"], [1e15, "quadrillion"]]) {
+      if (Math.abs(n) >= size) return `${Number((n / size).toFixed(2)).toLocaleString()} ${word}`;
+    }
+    return n.toLocaleString();
+  }
+
   const SPAM_WINDOW_MS = 500;
   const SPAM_MAX_CLICKS = 12;
   const SPAM_PENALTY_STEP = 7;
@@ -428,6 +477,11 @@
   let levelAge = 0;          // play time spent on Earth (ms)
   const tiers = Object.fromEntries(UPGRADES.map(u => [u.id, 0])); // reset on every visit
   const bonusOf = id => tiers[id] * UPGRADES.find(u => u.id === id).step; // 0 until bought
+  let bossSummoned = false;
+  let bossFight = false;  // true from the boss arriving until free play starts
+  let finishTime = null;  // set when the rat is beaten; stops the stopwatch
+  let freeBg = null;      // background picked in free play
+  const shownLevel = () => (freeBg === null ? level : freeBg);
   let goldStacks = 0;        // golden fish caught: +10% shape points each
   let goblinHolding = null;  // set to the stolen amount while a goblin has your points
 
@@ -672,7 +726,7 @@
   function renderScore() {
     const m = gainMultiplier(stats.score);
     scoreEl.textContent = goblinHolding !== null ? "Score: 😱" :
-      "Score: " + stats.score.toLocaleString() + (m < 1 ? `  📉 gains ×${m.toFixed(2)}` : "");
+      "Score: " + big(stats.score) + (m < 1 ? `  📉 gains ×${m.toFixed(2)}` : "");
     renderMenus(); // keep "can I afford it?" up to date
     checkLevel();
   }
@@ -687,8 +741,8 @@
     const wait = level === 0 && left ? `<small>⏳ ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}</small>` : "";
     const boost = goldStacks ? `<small>🐠 +${goldStacks * 10}% shape points</small>` : "";
     const html = `${LEVELS[level].icon} Level ${level + 1}: ${LEVELS[level].name}` +
-      (next ? `<small>Next: ${next.at.toLocaleString()} pts</small>${wait}`
-            : "<small>Top level!</small>") + boost;
+      (next ? `<small>Next: ${big(next.at)} pts</small>${wait}`
+            : `<small>${finishTime !== null ? "🏆 Game finished!" : `🐀 Boss at ${big(BOSS_AT)} pts`}</small>`) + boost;
     if (levelEl.innerHTML !== html) levelEl.innerHTML = html;
   }
 
@@ -696,13 +750,15 @@
     const lv = LEVELS[i];
     if (!lv || !lv.sources || lv.loading) return;
     lv.loading = loadFirst(lv.sources)
-      .then(url => { lv.url = url; if (level === i) paintMap(); })
+      .then(url => { lv.url = url; if (shownLevel() === i) paintMap(); })
       .catch(() => { lv.loading = null; }); // try again later
   }
 
   function paintMap() {
-    const lv = LEVELS[level];
-    if (level === 0) {
+    const lv = LEVELS[shownLevel()];
+    creditEl.textContent = `Image: ${lv.credit || "Solar System Scope (CC BY 4.0) / NASA"}, via Wikimedia Commons`;
+    creditEl.style.display = shownLevel() > 0 ? "block" : "none";
+    if (shownLevel() === 0) {
       if (mapUrl) map.style.backgroundImage = `url("${mapUrl}")`;
     } else {
       map.style.backgroundImage = lv.url ? `url("${lv.url}")` : lv.paint;
@@ -711,6 +767,7 @@
 
   function checkLevel() {
     if (goblinHolding !== null || (level === 0 && levelAge < FIRST_LEVEL_MIN_MS)) return;
+    maybeSummonBoss();
     let reached = level;
     while (LEVELS[reached + 1] && stats.score >= LEVELS[reached + 1].at) reached++;
     if (reached === level) return;
@@ -721,7 +778,6 @@
     paintMap();
     map.classList.add("visible");
     hint.classList.add("on-map");
-    creditEl.style.display = "block";
     renderLevel();
     celebrate();
   }
@@ -734,7 +790,7 @@
     const banner = document.createElement("div");
     banner.className = "levelup";
     banner.innerHTML = `<b>LEVEL ${level + 1}!</b><span>${lv.icon} Welcome to ${lv.name} ${lv.icon}</span>` +
-      (level === LEVELS.length - 1 ? "<span>🏆 GAME COMPLETE! 🏆</span>" : "");
+      (level === LEVELS.length - 1 ? "<span>Something is gnawing...</span>" : "");
     document.body.appendChild(banner);
     setTimeout(() => banner.remove(), 3000);
     sfx.levelUp();
@@ -799,7 +855,7 @@
   }
 
   function popDelta(delta, x, y) {
-    popText((delta > 0 ? "+" : "−") + Math.abs(delta).toLocaleString(), delta > 0 ? "plus" : "minus", x, y);
+    popText((delta > 0 ? "+" : "−") + big(Math.abs(delta)), delta > 0 ? "plus" : "minus", x, y);
   }
 
   // ---- shop and options menus ----
@@ -822,7 +878,7 @@
   function selectShape(id) {
     selected = id;
     const pts = SHAPES.find(s => s.id === id).points;
-    hint.textContent = `Click and drag anywhere to draw a ${id} (±${pts.toLocaleString()})`;
+    hint.textContent = `Click and drag anywhere to draw a ${id} (±${big(pts)})`;
     renderMenus();
   }
 
@@ -846,7 +902,7 @@
       applyShape(preview, shape.id);
       const name = document.createElement("span");
       name.className = "name";
-      name.textContent = `${shape.name} (±${shape.points.toLocaleString()})`;
+      name.textContent = `${shape.name} (±${big(shape.points)})`;
       const status = document.createElement("span");
       status.className = "status";
       btn.append(preview, name, status);
@@ -904,7 +960,7 @@
       title.textContent = `${u.icon} ${u.name}`;
       detail.textContent = `Tier ${tier}/${max} · ` +
         (tier < max ? `next: ${u.effect(pct(tier + 1))}` : u.effect(pct(tier)));
-      status.textContent = tier < max ? `${price.toLocaleString()} pts` : "✅ Maxed";
+      status.textContent = tier < max ? `${big(price)} pts` : "✅ Maxed";
       btn.disabled = tier >= max || goblinHolding !== null || stats.score < price;
     }
     // "!" only while there is something you can afford right now
@@ -921,7 +977,7 @@
       btn.classList.toggle("selected", using);
       if (kind === "shop") {
         btn.disabled = have || goblinHolding !== null || stats.score < shape.price;
-        status.textContent = have ? "✅ Owned" : `${shape.price.toLocaleString()} pts`;
+        status.textContent = have ? "✅ Owned" : `${big(shape.price)} pts`;
       } else {
         btn.disabled = !have;
         status.textContent = using ? "In use" : have ? "Use" : "🔒 Locked";
@@ -933,6 +989,7 @@
     shopPanel.classList.remove("open");
     optionsPanel.classList.remove("open");
     statsPanel.classList.remove("open");
+    document.getElementById("bgPanel").classList.remove("open");
   }
 
   function togglePanel(panel) {
@@ -1257,7 +1314,7 @@
 
   function tick() {
     for (const s of swimmers) {
-      if (s.done || s.type === "bat") continue; // bats are purely cosmetic
+      if (s.done || s.type === "mob") continue; // ambient mobs are purely cosmetic
       const catcher = CATCHERS[s.type]; // sharks have none: they bite instead
       const r = shrink(s.el.getBoundingClientRect(), catcher ? 0.15 : 0.2);
       if (catcher) {
@@ -1282,8 +1339,10 @@
   }
 
   // Bats: a swarm crosses the screen; they never catch, bite or score anything
-  function spawnBats() {
-    const count = 8 + Math.floor(Math.random() * 7); // 8-14 bats
+  function spawnMobs() {
+    if (document.hidden) return;
+    const emoji = LEVELS[shownLevel()].mob;
+    const count = 8 + Math.floor(Math.random() * 7); // 8-14 of them
     const h = window.innerHeight;
     const fromLeft = Math.random() < 0.5;
     const centerY = 100 + Math.random() * Math.max(40, h - 300);
@@ -1291,14 +1350,13 @@
     for (let i = 0; i < count; i++) {
       const size = Math.round(24 + Math.random() * 40);
       const top = Math.min(Math.max(60, centerY + (Math.random() - 0.5) * 220), Math.max(80, h - size - 20));
-      launch("🦇", size, 4500 + Math.random() * 2500, "bat", "bat", {
+      launch(emoji, size, 4500 + Math.random() * 2500, "mob", "mob", {
         fromLeft,
         top,
         wiggle: 30 + Math.random() * 30,
         delay: Math.random() * 1800
       });
     }
-    sfx.bats();
   }
 
   // Fully inside a square => caught! Worth FISH_BONUS scaled by the catching shape's tier
@@ -1309,7 +1367,7 @@
     const fishShape = SHAPES.find(x => x.id === sq._shape) || SHAPES[0];
     const bonus = updateScore(Math.round(FISH_BONUS * fishShape.points / 10 * shapeBoost()));
     sfx.coin();
-    popText(`🎣 +${bonus.toLocaleString()}`, "plus big", (r.left + r.right) / 2, (r.top + r.bottom) / 2);
+    popText(`🎣 +${big(bonus)}`, "plus big", (r.left + r.right) / 2, (r.top + r.bottom) / 2);
     s.el.textContent = "🐟✨";
     s.el.style.transition = "opacity 0.5s ease 0.5s";
     s.el.style.opacity = "0";
@@ -1343,7 +1401,7 @@
     stats.puffers++;
     renderScore();
     sfx.lose();
-    popText(lost ? `🐡 SCORE HALVED! −${lost.toLocaleString()}` : "🐡 Nothing to halve!",
+    popText(lost ? `🐡 SCORE HALVED! −${big(lost)}` : "🐡 Nothing to halve!",
             "danger", window.innerWidth / 2, (r.top + r.bottom) / 2);
     fadeOut(s, "🐡💥");
   }
@@ -1375,7 +1433,7 @@
 
   function schedulePuffer() {
     setTimeout(() => {
-      if (!document.hidden) spawnPuffer();
+      if (!document.hidden && !bossFight) spawnPuffer();
       schedulePuffer();
     }, randomInt(PUFFER_MIN_DELAY_MS, PUFFER_MAX_DELAY_MS));
   }
@@ -1428,7 +1486,7 @@
     const eaten = SHAPES.find(x => x.id === sq._shape) || SHAPES[0];
     const penalty = -updateScore(-SHARK_PENALTY * eaten.points / 10) || 0;
     sfx.chomp();
-    popText(`🦈 CHOMP! −${penalty.toLocaleString()}`, "danger", r.left + r.width / 2, r.top + r.height / 2);
+    popText(`🦈 CHOMP! −${big(penalty)}`, "danger", r.left + r.width / 2, r.top + r.height / 2);
 
     // carry on from however faded the square already is, and stop its lifespan timer
     const cur = parseFloat(getComputedStyle(sq).opacity) || SQUARE_OPACITY;
@@ -1452,7 +1510,7 @@
     const bounty = updateScore(Math.max(SHARK_BOUNTY_MIN, Math.round(stats.score * SHARK_BOUNTY_SHARE)));
     sfx.scare();
     const r = s.el.getBoundingClientRect();
-    popText(`😤 Scared it off! +${bounty.toLocaleString()}`, "plus", r.left + r.width / 2, r.top + r.height / 2);
+    popText(`😤 Scared it off! +${big(bounty)}`, "plus", r.left + r.width / 2, r.top + r.height / 2);
     s.el.textContent = "💨";
     s.el.style.transition = "opacity 0.5s ease 0.2s";
     s.el.style.opacity = "0";
@@ -1559,7 +1617,7 @@
         const bonus = updateScore(Math.round(DRAGON_BONUS * shape.points / 10 * shapeBoost() * (1 + bonusOf("dragon"))));
         stats.dragonTouches++;
         stats.dragonPoints += bonus;
-        popText(`🐉 +${bonus.toLocaleString()}`, "plus big", r.left + r.width / 2, r.top + r.height / 2);
+        popText(`🐉 +${big(bonus)}`, "plus big", r.left + r.width / 2, r.top + r.height / 2);
         sfx.dragonTouch();
       }
 
@@ -1676,7 +1734,7 @@
     stats.gnomePoints += applied;
     sfx.gnome(applied);
 
-    popText((scary ? "−" : "+") + Math.abs(applied).toLocaleString(),
+    popText((scary ? "−" : "+") + big(Math.abs(applied)),
             `${scary ? "minus" : "plus"} big huge`, window.innerWidth / 2, window.innerHeight * 0.5);
   }
 
@@ -1713,7 +1771,7 @@
       <path class="tear b" d="M68 42 q-7 11 0 13 q7 -2 0 -13 Z" fill="#59c3ff"/>
     </svg>`;
 
-  const goblinPace = () => 1 - level * GOBLIN_LEVEL_STEP; // 1 on Earth, 0.6 on the Sun
+  const goblinPace = () => Math.max(0.5, 1 - level * GOBLIN_LEVEL_STEP); // never more than twice as fast
 
   function scheduleGoblin() {
     setTimeout(spawnGoblin, randomInt(GOBLIN_MIN_DELAY_MS, GOBLIN_MAX_DELAY_MS) * goblinPace());
@@ -1721,7 +1779,7 @@
 
   function spawnGoblin() {
     // nothing to steal, or nobody watching: try again later
-    if (document.hidden || stats.score <= 0) return scheduleGoblin();
+    if (document.hidden || bossFight || stats.score <= 0) return scheduleGoblin();
     stats.goblins++;
     const pace = goblinPace();
     const slow = pace * (1 + bonusOf("goblin"));
@@ -1768,7 +1826,7 @@
             goblinHolding = stats.score;
             loot = document.createElement("div");
             loot.className = "loot";
-            loot.textContent = "💰 " + goblinHolding.toLocaleString();
+            loot.textContent = "💰 " + big(goblinHolding);
             el.appendChild(loot);
             renderScore();
             sfx.goblinSteal();
@@ -1852,8 +1910,10 @@
     const dt = Math.min(1000, now - treeLast); // time away from the game doesn't count
     treeLast = now;
     if (document.hidden) return;
-    playTime += dt;
-    renderStopwatch();
+    if (finishTime === null) {
+      playTime += dt;
+      renderStopwatch();
+    }
     levelAge += dt;     // the level timer shares the tree's play-time clock
     renderLevel();
     checkLevel();
@@ -1878,7 +1938,7 @@
     if (stats.score > stats.peak) stats.peak = stats.score;
     renderScore();
     sfx.special();
-    popText(`🍎 ×${APPLE_MULT}! +${(stats.score - before).toLocaleString()}`, "plus big", window.innerWidth / 2, window.innerHeight * 0.4);
+    popText(`🍎 ×${APPLE_MULT}! +${big((stats.score - before))}`, "plus big", window.innerWidth / 2, window.innerHeight * 0.4);
     treeAge = 0;
     renderTree();
   });
@@ -1906,6 +1966,7 @@
 
   // He waits until he's fed; the next countdown starts after that
   function spawnSandwich() {
+    if (bossFight) return scheduleSandwich();
     const manLeft = Math.random() < 0.5;
     const man = picture("sandman " + (manLeft ? "left" : "right"), manUrl, "🧍‍♂️");
     const says = document.createElement("div");
@@ -1965,11 +2026,118 @@
       renderScore();
       sfx.special();
       const change = stats.score - before;
-      popText(change ? `🥪 YUM! +${change.toLocaleString()}` : "🥪 YUM!", "plus big",
+      popText(change ? `🥪 YUM! +${big(change)}` : "🥪 YUM!", "plus big",
               window.innerWidth / 2, window.innerHeight * 0.45);
       scheduleSandwich();
     });
   }
+
+  // ---- the final boss: a rat that circles the screen ----
+  let ratUrl = null;
+  loadFirst(BOSS_SOURCES).then(url => (ratUrl = url)).catch(() => {});
+
+  function maybeSummonBoss() {
+    if (bossSummoned || level !== LEVELS.length - 1 || stats.score < BOSS_AT) return;
+    bossSummoned = true;
+    showToast("🐀 THE RAT IS COMING...");
+    // let the level-up banner finish, and any goblin leave, before it starts
+    const arrive = () => (document.querySelector(".goblin, .levelup") ? setTimeout(arrive, 500) : startBoss());
+    setTimeout(arrive, 1500);
+  }
+
+  function startBoss() {
+    bossFight = true;
+    closePanels();
+    const arena = document.createElement("div");
+    arena.className = "arena"; // covers the game, so missed taps draw nothing and cost nothing
+    arena.innerHTML = `<div class="bossbar">🐀 THE RAT · <span class="hp"></span><div class="track"><div class="fill"></div></div></div>
+      <div class="rat" role="button" aria-label="Hit the rat"><div class="skin"></div></div>`;
+    document.body.appendChild(arena);
+    const rat = arena.querySelector(".rat"), skin = arena.querySelector(".skin");
+    const hp = arena.querySelector(".hp"), fill = arena.querySelector(".fill");
+    if (ratUrl) skin.style.backgroundImage = `url("${ratUrl}")`;
+    else skin.textContent = "🐀";
+
+    let hits = 0, angle = -Math.PI / 2, last = null;
+    const showHealth = () => {
+      hp.textContent = `${BOSS_HITS - hits}/${BOSS_HITS}`;
+      fill.style.width = `${(1 - hits / BOSS_HITS) * 100}%`;
+    };
+    showHealth();
+
+    function circle(now) {
+      if (!arena.isConnected || hits >= BOSS_HITS) return;
+      if (last !== null) angle += Math.min(50, now - last) / BOSS_LAP_MS * Math.PI * 2;
+      last = now;
+      const w = window.innerWidth, h = window.innerHeight, size = rat.offsetWidth;
+      const x = w / 2 - size / 2 + Math.cos(angle) * Math.max(0, w / 2 - size / 2 - 12);
+      const top = 76, room = Math.max(0, h - top - size - 12); // stay below the boss bar
+      const y = top + room / 2 + Math.sin(angle) * room / 2;
+      rat.style.transform = `translate(${x}px, ${y}px)`;
+      requestAnimationFrame(circle);
+    }
+    requestAnimationFrame(circle);
+
+    rat.addEventListener("pointerdown", e => {
+      e.preventDefault();
+      if (hits >= BOSS_HITS) return;
+      ensureAudio();
+      hits++;
+      showHealth();
+      const red = hits / BOSS_HITS; // 0 = normal, 1 = bright red
+      skin.style.filter = `sepia(${red}) saturate(${1 + red * 7}) hue-rotate(${-50 * red}deg) drop-shadow(0 0 ${Math.round(red * 22)}px #ff0000)`;
+      skin.animate([{ transform: "scale(0.82) rotate(-8deg)" }, { transform: "scale(1) rotate(0deg)" }], { duration: 160 });
+      tone(300 + hits * 14, 0.09, { type: "square", vol: 0.14 });
+      if (hits === BOSS_HITS) {
+        sfx.levelUp();
+        rat.animate([{ opacity: 1, scale: "1" }, { opacity: 0, scale: "0.1", rotate: "720deg" }], { duration: 1100, fill: "forwards" });
+        finishTime = playTime;
+        setTimeout(() => { arena.remove(); showFinish(); }, 1200);
+      }
+    });
+  }
+
+  function showFinish() {
+    renderLevel();
+    const screen = document.createElement("div");
+    screen.className = "finish";
+    screen.innerHTML = `<h2>🏆 GAME FINISHED! 🏆</h2>
+      <p>⏱️ Finished in ${formatTime(finishTime)}</p><p>Score: ${big(stats.score)}</p>
+      <button type="button" class="send">📤 Share my score and time</button>
+      <button type="button" class="free">🎮 Free play</button>`;
+    document.body.appendChild(screen);
+    screen.querySelector(".send").addEventListener("click", shareScore);
+    screen.querySelector(".free").addEventListener("click", () => {
+      screen.remove();
+      bossFight = false;
+      document.getElementById("bgBtn").hidden = false;
+      showToast("🎮 Free play! Pick any background you like");
+    });
+  }
+
+  // Free play: choose any level's background (its ambient mobs come with it)
+  const bgPanel = document.getElementById("bgPanel");
+  const bgItems = LEVELS.map((lv, i) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "item";
+    btn.innerHTML = `<span class="name">${lv.icon} ${lv.name}</span><span class="status">${lv.mob}</span>`;
+    btn.addEventListener("click", () => {
+      freeBg = i;
+      loadLevel(i);
+      paintMap();
+      map.classList.add("visible");
+      hint.classList.add("on-map");
+      bgItems.forEach((b, n) => b.classList.toggle("selected", n === i));
+      closePanels();
+    });
+    bgPanel.querySelector(".items").appendChild(btn);
+    return btn;
+  });
+  document.getElementById("bgBtn").addEventListener("click", () => {
+    bgItems.forEach((b, n) => b.classList.toggle("selected", n === shownLevel()));
+    togglePanel(bgPanel);
+  });
 
   // ---- start: epilepsy warning first, then the game ----
   const epilepsy = document.getElementById("epilepsy");
@@ -1979,7 +2147,7 @@
     started = true;
     evilAllowed = allowEvil;
     scheduleFish();
-    setInterval(spawnBats, BATS_EVERY_MS);
+    setInterval(spawnMobs, MOBS_EVERY_MS);
     setInterval(sharkWarning, SHARK_EVERY_MS);
     scheduleDragon();
     scheduleGnome();
@@ -2025,10 +2193,10 @@
     const rows = [
       [0, "🌍🟦✨ SCLAMMY WHAMMY ✨🟦🌍"],
       [19, "━━━━━━━━━━━━━━━━━━━━"],
-      [0, `🏆 Score: ${s.score.toLocaleString()}  ${mood(s.score)}`],
-      [1, `📈 Peak score: ${s.peak.toLocaleString()} 🚀`],
+      [0, `🏆 Score: ${big(s.score)}  ${mood(s.score)}`],
+      [1, `📈 Peak score: ${big(s.peak)} 🚀`],
       [0, `🚀 Level ${level + 1}: ${LEVELS[level].name} ${LEVELS[level].icon}`],
-      [0, `⏱️ Time played: ${formatTime(playTime)} ⌛`],
+      [0, finishTime !== null ? `🏁 FINISHED THE GAME in ${formatTime(finishTime)} 🏆` : `⏱️ Time played: ${formatTime(playTime)} ⌛`],
       [3, `🟦 Shapes drawn: ${s.drawn} ✏️🎨`],
       [14, `🛍️ Shapes owned: ${owned.size}/${SHAPES.length} 🔺⭐`],
       [2, `✅ Wins: ${s.wins} · ❌ Losses: ${s.losses}`],
@@ -2039,13 +2207,13 @@
       [21, `🐟 Fish seen: ${s.fish} 🌊👀`],
       [13, `🎣 Fish caught: ${s.fishCaught} 💰🤑`],
       [9, `🦈 Sharks scared: ${s.sharksScared} · shapes eaten: ${s.squaresLost} 😱`],
-      [16, `🧙 Gnome visits: ${s.gnomes} (net ${s.gnomePoints >= 0 ? "+" : "−"}${Math.abs(s.gnomePoints).toLocaleString()}) 🎲`],
-      [8, `🐉 Dragon visits: ${s.dragons} (+${s.dragonPoints.toLocaleString()} pts) 🔥`],
+      [16, `🧙 Gnome visits: ${s.gnomes} (net ${s.gnomePoints >= 0 ? "+" : "−"}${big(Math.abs(s.gnomePoints))}) 🎲`],
+      [8, `🐉 Dragon visits: ${s.dragons} (+${big(s.dragonPoints)} pts) 🔥`],
       [4, `👺 Goblins: ${s.goblinsCaught} caught, ${s.goblinThefts} got away 💰`],
       [5, `🍎 Apples picked: ${s.apples} 🌳`],
       [6, `🐠 Rare fish: ${goldStacks} (+${goldStacks * 10}%) ✨`],
       [7, `🐡 Pufferfish caught: ${s.puffers} 💥`],
-      [20, `🖱️ Spam punished: ${s.spamHits} (−${s.spamLost.toLocaleString()}) 🚫`],
+      [20, `🖱️ Spam punished: ${s.spamHits} (−${big(s.spamLost)}) 🚫`],
       [18, gainMultiplier(s.score) < 1 ? `📉 Gains now ×${gainMultiplier(s.score).toFixed(2)} 🧗` : ""],
       [15, s.history.length
         ? `🗺️ Last shapes: ${s.history.slice(-10).join("")}` : ""],
@@ -2086,12 +2254,13 @@
     }
   }
 
-  shareBtn.addEventListener("click", async () => {
+  async function shareScore() {
     ensureAudio();
     const ok = await copyText(buildShareText());
     if (ok) sfx.share();
     showToast(ok ? "📋 Copied to clipboard! Go paste it! 🎉🥳" : "😢 Couldn't copy — try a different browser");
-  });
+  }
+  shareBtn.addEventListener("click", shareScore);
 })();
 </script>
 <script data-goatcounter="https://danmacleod.goatcounter.com/count"
