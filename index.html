@@ -327,6 +327,17 @@
   const FINLAY_SOURCES = ["finlay.jpg"]; // save next to index.html
   const FINLAY_TITLE = "SUPER DUPER WOOHOO FINLAY MACCUISH GREEN SPECIAL";
 
+  const BEN_CHANCE = 0.001;     // base chance per shape for BEN: 0.1%...
+  const BEN_PITY_DRAWS = 300;   // ...rising evenly with every draw without one, certain after 300
+  const BEN_MULT = 1.5;         // every stats-shop bonus, per BEN, stacking
+  const BEN_SOURCES = ["ben.jpg"];   // save next to index.html
+  const FLAG_SOURCES = ["flag.jpg"]; // the overlay
+  const FLAG_FIRST_OPACITY = 0.05;
+  const FLAG_MAX_OPACITY = 0.35;
+  const FLAG_LOG_STEP = 0.1;    // each further BEN adds less: 0.05 + 0.1 * ln(count), capped at 0.35
+  const BEN_GERMS_PER_SHAPE = 3;
+  const GERM_LIFE_MS = 500;
+
   const ULTRA_CHANCE = 0.05;    // 5% of shapes hold the ULTRA SPECIAL picture
   const ULTRA_MULT = 10;        // 10x win points...
   const ULTRA_SHAPES = 10;      // ...for the next 10 shapes drawn
@@ -548,20 +559,25 @@
     fish: 0, fishCaught: 0, squaresLost: 0, sharksScared: 0,
     gnomes: 0, gnomePoints: 0, special: 0, ultra: 0, ultraBoosts: 0, evil: 0,
     spamHits: 0, spamLost: 0, dragons: 0, dragonTouches: 0, dragonPoints: 0,
-    goblins: 0, goblinsCaught: 0, goblinThefts: 0, apples: 0, puffers: 0, sandwiches: 0, ambients: 0, finlay: 0, cheese: 0, history: []
+    goblins: 0, goblinsCaught: 0, goblinThefts: 0, apples: 0, puffers: 0, sandwiches: 0, ambients: 0, finlay: 0, ben: 0, cheese: 0, history: []
   };
 
   let level = 0;             // index into LEVELS
   let levelAge = 0;          // play time spent on Earth (ms)
   const tiers = Object.fromEntries(UPGRADES.map(u => [u.id, 0])); // reset on every visit
-  const bonusOf = id => tiers[id] * UPGRADES.find(u => u.id === id).step; // 0 until bought
+  let benMisses = 0; // draws since the last BEN
+  let benStacks = 0; // each BEN multiplies every stats-shop bonus by 1.5, for good
+  const benBoost = () => BEN_MULT ** benStacks;
+  const BONUS_CAPS = { odds: 1, puffer: 0.9 }; // 100% odds at most; the pufferfish never vanishes
+  const bonusOf = (id, tier = tiers[id]) =>
+    Math.min(BONUS_CAPS[id] ?? Infinity, tier * UPGRADES.find(u => u.id === id).step * benBoost()); // 0 until bought
   let bossSummoned = false;
   let bossFight = false;  // true from the boss arriving until free play starts
   let finishTime = null;  // set when the rat is beaten; stops the stopwatch
   let freeBg = null;      // background picked in free play
   const shownLevel = () => (freeBg === null ? level : freeBg);
   let finlayStacks = 0;      // each FINLAY doubles shape points for good
-  let finlayUrl = null;
+  let finlayUrl = null, benUrl = null, flagUrl = null;
   let goldStacks = 0;        // golden fish caught: +10% shape points each
   let goblinHolding = null;  // set to the stolen amount while a goblin has your points
 
@@ -586,6 +602,8 @@
   }
   const mapReady = loadFirst(MAP_SOURCES).then(url => (mapUrl = url)).catch(() => { mapUrl = null; });
   loadFirst(HORSE_SOURCES).then(url => (horseUrl = url)).catch(() => { horseUrl = null; });
+  loadFirst(BEN_SOURCES).then(url => (benUrl = url)).catch(() => { benUrl = null; });
+  loadFirst(FLAG_SOURCES).then(url => { flagUrl = url; renderFlag(); }).catch(() => { flagUrl = null; });
   loadFirst(FINLAY_SOURCES).then(url => (finlayUrl = url)).catch(() => { finlayUrl = null; }); // preloaded so it's ready the moment it's drawn
   loadFirst(SPECIAL_SOURCES).then(url => (specialUrl = url)).catch(() => { specialUrl = null; });
   loadFirst(ULTRA_SOURCES).then(url => (ultraUrl = url)).catch(() => { ultraUrl = null; });
@@ -663,6 +681,16 @@
   const sfx = {
     win()  { [523.25, 659.25, 783.99].forEach((f, i) => tone(f, 0.14, { type: "triangle", vol: 0.22, delay: i * 0.09 })); },
     lose() { [392, 329.63, 261.63].forEach((f, i) => tone(f, 0.18, { type: "sawtooth", vol: 0.1, delay: i * 0.12 })); },
+    instruments() { // a quick band: drum kick, guitar pluck, piano chord, trumpet
+      if (!canPlay()) return;
+      tone(150, 0.25, { to: 40, type: "sine", vol: 0.35 });
+      noise(0.08, 0.2, 0.28, 5000, 1);
+      [196, 247, 294, 392].forEach((f, i) => tone(f, 0.45, { type: "sawtooth", vol: 0.07, delay: 0.1 + i * 0.09 }));
+      [523, 659, 784].forEach(f => { tone(f, 0.9, { type: "triangle", vol: 0.1, delay: 0.5 }); tone(f * 2, 0.5, { type: "sine", vol: 0.04, delay: 0.5 }); });
+      tone(466, 0.12, { to: 494, type: "square", vol: 0.07, delay: 0.95 });
+      tone(698, 0.7, { to: 700, type: "square", vol: 0.08, delay: 1.05 });
+      tone(349, 0.7, { type: "sawtooth", vol: 0.05, delay: 1.05 });
+    },
     cheer() { // a crowd roaring, then a few whoops
       if (!canPlay()) return;
       noise(1.6, 0.35, 0, 1800, 0.5);
@@ -851,7 +879,8 @@
     const left = Math.ceil(Math.max(0, FIRST_LEVEL_MIN_MS - levelAge) / 1000);
     const wait = level === 0 && left ? `<small>⏳ ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}</small>` : "";
     const boost = (goldStacks ? `<small>🐠 +${goldStacks * 10}% shape points</small>` : "") +
-      (finlayStacks ? `<small>🟢 FINLAY ×${FINLAY_MULT ** finlayStacks} shape points</small>` : "");
+      (finlayStacks ? `<small>🟢 FINLAY ×${FINLAY_MULT ** finlayStacks} shape points</small>` : "") +
+      (benStacks ? `<small>🎸 BEN ×${+benBoost().toFixed(2)} shop bonuses</small>` : "");
     const html = `${LEVELS[level].icon} Level ${level + 1}: ${LEVELS[level].name}` +
       (next ? `<small>Next: ${big(next.at)} pts</small>${wait}`
             : `<small>${finishTime !== null ? "🏆 Game finished!" : `🐀 Boss at ${big(BOSS_AT)} pts`}</small>`) + boost;
@@ -1069,7 +1098,7 @@
       const tier = tiers[u.id];
       const price = upgradePrice(u, tier);
       const maxed = price === undefined;
-      const pct = t => Math.round(t * u.step * 100);
+      const pct = t => Math.round(bonusOf(u.id, t) * 100);
       title.textContent = `${u.icon} ${u.name}`;
       detail.textContent = `Tier ${tier}${u.max ? "/" + u.max : ""} · ` +
         (maxed ? u.effect(pct(tier)) : `next: ${u.effect(pct(tier + 1))}`);
@@ -1165,6 +1194,52 @@
         { transform: `translate(${x + (Math.random() - 0.5) * 200}px, ${h + 60}px) rotate(${(Math.random() - 0.5) * 900}deg)` }
       ], { duration: 1800 + Math.random() * 1800, delay: Math.random() * 600, easing: "ease-in", fill: "backwards" }).onfinish = () => c.remove();
     }
+  }
+
+  // the flag lies over the whole screen: 5% for the first BEN, then ever more slowly up to 35%
+  const flagEl = document.createElement("div");
+  flagEl.style.cssText = "position:fixed;inset:0;z-index:2;pointer-events:none;background-size:cover;background-position:center;opacity:0;display:none";
+  document.body.appendChild(flagEl);
+  function renderFlag() {
+    if (!benStacks || !flagUrl) return;
+    const o = Math.min(FLAG_MAX_OPACITY, FLAG_FIRST_OPACITY + FLAG_LOG_STEP * Math.log(benStacks));
+    flagEl.style.backgroundImage = `url("${flagUrl}")`;
+    flagEl.style.display = "block";
+    flagEl.style.opacity = o;
+  }
+
+  function germs(cx, cy) { // cosmetic: pop out, stay half a second, vanish
+    if (reducedMotion()) return;
+    const n = Math.min(40, BEN_GERMS_PER_SHAPE * benStacks);
+    for (let i = 0; i < n; i++) {
+      const g = document.createElement("div");
+      g.textContent = "🦠";
+      g.style.cssText = `position:fixed;left:0;top:0;z-index:4;pointer-events:none;font-size:${22 + Math.random() * 20}px;line-height:1`;
+      document.body.appendChild(g);
+      const a = Math.random() * Math.PI * 2, d = 40 + Math.random() * 70;
+      const x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d;
+      g.animate([
+        { transform: `translate(${cx}px, ${cy}px) scale(0)`, opacity: 1 },
+        { transform: `translate(${x}px, ${y}px) scale(1.3)`, opacity: 1, offset: 0.25 },
+        { transform: `translate(${x}px, ${y}px) scale(1)`, opacity: 1, offset: 0.85 },
+        { transform: `translate(${x}px, ${y}px) scale(0)`, opacity: 0 }
+      ], { duration: GERM_LIFE_MS, easing: "ease-out" }).onfinish = () => g.remove();
+    }
+  }
+
+  function addBen(sq) {
+    sq.style.clipPath = "none";
+    const pic = document.createElement("div");
+    pic.className = "horse";
+    if (benUrl) {
+      pic.style.backgroundImage = `url("${benUrl}")`;
+      pic.style.backgroundSize = "contain";
+      pic.style.backgroundRepeat = "no-repeat";
+    } else {
+      pic.style.fontSize = Math.round(parseFloat(sq.style.width) * 0.6 || 60) + "px";
+      pic.textContent = "🎸";
+    }
+    sq.appendChild(pic);
   }
 
   function addFinlay(sq) {
@@ -1348,7 +1423,21 @@
 
     // 5% ULTRA SPECIAL; otherwise an independent 35% chance for a picture
     let tag = "";
-    if (Math.random() < FINLAY_CHANCE) {
+    // BEN is rolled first so the guarantee after 300 draws can't be pre-empted
+    const benRoll = Math.random() < Math.min(1, BEN_CHANCE + (1 - BEN_CHANCE) * benMisses / BEN_PITY_DRAWS);
+    if (!benRoll) benMisses++;
+    if (benRoll) {
+      tag = "🎸";
+      benStacks++;
+      benMisses = 0;
+      stats.ben++;
+      addBen(sq);
+      renderFlag();
+      renderScore(); // shop numbers change
+      sfx.instruments();
+      cheers();
+      popText(`🎸 BEN! 🎺 ALL SHOP BONUSES ×${BEN_MULT ** benStacks}`, "plus big wrap", window.innerWidth / 2, window.innerHeight * 0.3);
+    } else if (Math.random() < FINLAY_CHANCE) {
       tag = "🟢";
       finlayStacks++;
       stats.finlay++;
@@ -1382,6 +1471,7 @@
       }
     }
 
+    if (benStacks) germs(cx, cy);
     stats.history.push((won ? "🟩" : "🟥") + tag);
   }
 
@@ -2540,6 +2630,7 @@
       [14, `🛍️ Shapes owned: ${owned.size}/${SHAPES.length} 🔺⭐`],
       [2, `✅ Wins: ${s.wins} · ❌ Losses: ${s.losses}`],
       [17, `🐴 Horses spotted: ${s.horses} 🏇🌾`],
+      [2.6, `🎸 BEN: ${s.ben} (shop bonuses ×${+(BEN_MULT ** benStacks).toFixed(2)}) 🦠`],
       [2.5, `🟢 ${FINLAY_TITLE}: ${s.finlay} (×${FINLAY_MULT ** finlayStacks} shapes) 🥳🎉`],
       [11, `🌟 ULTRA PERRY WADE SPECIAL: ${s.special} (+${SPECIAL_BONUS} each!) 🤩💎`],
       [10, `👑 DAN CARRIGAN ULTRA SPECIAL: ${s.ultra} found, ${s.ultraBoosts} boosted (×${ULTRA_MULT}!) 🤯`],
