@@ -1185,7 +1185,7 @@
     const w = window.innerWidth, h = window.innerHeight;
     for (let i = 0; i < 40; i++) {
       const c = document.createElement("div");
-      c.textContent = ["🎉", "🎊", "🥳", "✨", "🟢"][i % 5];
+      c.textContent = ["🪑", "🥬", "㊙️ ", "🙂", "🈳"][i % 5];
       c.style.cssText = `position:fixed;left:0;top:0;z-index:13;pointer-events:none;font-size:${26 + Math.random() * 28}px;line-height:1`;
       document.body.appendChild(c);
       const x = Math.random() * w;
@@ -1436,7 +1436,7 @@
       renderScore(); // shop numbers change
       sfx.instruments();
       cheers();
-      popText(`🧅 BEN! 🎺 ALL SHOP BONUSES ×${BEN_MULT ** benStacks}`, "plus big wrap", window.innerWidth / 2, window.innerHeight * 0.3);
+      popText(`🧅 BEN!  ALL SHOP BONUSES ×${BEN_MULT ** benStacks}`, "plus big wrap", window.innerWidth / 2, window.innerHeight * 0.3);
     } else if (Math.random() < FINLAY_CHANCE) {
       tag = "🟢";
       finlayStacks++;
@@ -1445,7 +1445,7 @@
       renderLevel();
       sfx.cheer();
       cheers();
-      popText(`🎉 ${FINLAY_TITLE} 🎉`, "plus big wrap", window.innerWidth / 2, window.innerHeight * 0.3);
+      popText(`🪑 ${FINLAY_TITLE} 🪑`, "plus big wrap", window.innerWidth / 2, window.innerHeight * 0.3);
       popText(`Shape points now ×${FINLAY_MULT ** finlayStacks}!`, "plus wrap", window.innerWidth / 2, window.innerHeight * 0.3 + 120);
     } else if (Math.random() < ULTRA_CHANCE) {
       tag = "👑";
@@ -2631,7 +2631,7 @@
       [2, `✅ Wins: ${s.wins} · ❌ Losses: ${s.losses}`],
       [17, `🐴 Horses spotted: ${s.horses} 🏇🌾`],
       [2.6, `🧅 BEN: ${s.ben} (shop bonuses ×${+(BEN_MULT ** benStacks).toFixed(2)}) 🦠`],
-      [2.5, `🟢 ${FINLAY_TITLE}: ${s.finlay} (×${FINLAY_MULT ** finlayStacks} shapes) 🥳🎉`],
+      [2.5, `🪑 ${FINLAY_TITLE}: ${s.finlay} (×${FINLAY_MULT ** finlayStacks} shapes) 🪑🪑`],
       [11, `🌟 ULTRA PERRY WADE SPECIAL: ${s.special} (+${SPECIAL_BONUS} each!) 🤩💎`],
       [10, `👑 DAN CARRIGAN ULTRA SPECIAL: ${s.ultra} found, ${s.ultraBoosts} boosted (×${ULTRA_MULT}!) 🤯`],
       [12, `😈 EVIL MODES triggered: ${s.evil} 🔥🩸`],
