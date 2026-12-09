@@ -467,8 +467,8 @@
   const SPAM_PENALTY_CAP = 100;
 
   // Soft cap: past this score, every gain is scaled down logarithmically
-  const SOFT_CAP = 1000000000000;
-  const SOFT_CAP_STEEPNESS = 0.1;
+  const SOFT_CAP = 10000000000000000;
+  const SOFT_CAP_STEEPNESS = 0.01;
 
   // ---- shop: shapes and prices ----
   const HEART = "polygon(" + Array.from({ length: 40 }, (_, i) => {
