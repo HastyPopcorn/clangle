@@ -81,9 +81,14 @@
   .menu-btn:hover { background: rgba(0, 0, 0, 0.75); }
   #shopBtn { top: 108px; }
   #optionsBtn { top: 156px; }
+  #statsBtn { top: 204px; }
+  .badge { position: absolute; top: -6px; right: -6px; display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; font-size: 0.85rem; font-weight: 900; line-height: 1; color: #fff; background: #e60023; border: 2px solid #fff; border-radius: 50%; pointer-events: none; }
+  .badge[hidden] { display: none; }
+  .item .name small { display: block; font-weight: 500; font-size: 0.78rem; opacity: 0.8; }
 
-  .panel { position: fixed; top: 206px; left: 14px; z-index: 10; display: none; width: min(320px, calc(100vw - 28px)); max-height: calc(100vh - 320px); min-height: 160px; overflow-y: auto; box-sizing: border-box; padding: 14px; color: #fff; background: rgb(20, 20, 30); border: 2px solid #fff; border-radius: 16px; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.4); }
+  .panel { position: fixed; top: 252px; left: 14px; z-index: 10; display: none; width: min(320px, calc(100vw - 28px)); max-height: calc(100vh - 262px); min-height: 160px; overflow-y: auto; box-sizing: border-box; padding: 14px; color: #fff; background: rgb(20, 20, 30); border: 2px solid #fff; border-radius: 16px; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.4); }
   .panel.open { display: block; }
+  @media (max-height: 520px) { .panel { top: 8px; max-height: calc(100vh - 16px); z-index: 13; } } /* short screens: use the full height */
   .panel-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-weight: 800; font-size: 1.1rem; }
   .close { font: inherit; color: #fff; background: transparent; border: 0; cursor: pointer; }
   .item { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 8px; padding: 9px 12px; box-sizing: border-box; font: inherit; text-align: left; color: #fff; background: rgba(255, 255, 255, 0.1); border: 2px solid transparent; border-radius: 12px; cursor: pointer; }
@@ -101,7 +106,7 @@
   #epilepsy #evilOff { color: #06210f; background: #5dff8a; border-color: #5dff8a; }
 
   /* levels */
-  #level { position: fixed; top: 204px; left: 14px; z-index: 3; padding: 7px 12px; font-size: 0.85rem; font-weight: 700; color: #fff; background: rgba(0, 0, 0, 0.55); border-radius: 12px; pointer-events: none; user-select: none; line-height: 1.35; }
+  #level { position: fixed; top: 252px; left: 14px; z-index: 3; padding: 7px 12px; font-size: 0.85rem; font-weight: 700; color: #fff; background: rgba(0, 0, 0, 0.55); border-radius: 12px; pointer-events: none; user-select: none; line-height: 1.35; }
   #level small { display: block; font-weight: 500; opacity: 0.8; }
   #credit { position: fixed; bottom: 4px; left: 0; right: 0; z-index: 2; display: none; font-size: min(0.65rem, 2.6vw); white-space: nowrap; text-align: center; color: #fff; text-shadow: 0 0 4px #000; pointer-events: none; user-select: none; }
   #hint.on-map { color: #fff; text-shadow: 0 1px 6px #000; }
@@ -169,14 +174,19 @@
   <div id="ultra"></div>
   <div id="evilText">EVIL MODE</div>
   <button id="mute" type="button" aria-label="Mute sound">🔊</button>
-  <button id="shopBtn" class="menu-btn" type="button">🛒 Shop</button>
+  <button id="shopBtn" class="menu-btn" type="button">🛒 Shop<span class="badge" id="shopBadge" aria-label="Items left to buy">!</span></button>
   <button id="optionsBtn" class="menu-btn" type="button">⚙️ Options</button>
+  <button id="statsBtn" class="menu-btn" type="button">📊 Stats shop<span class="badge" id="statsBadge" aria-label="Upgrades left to buy">!</span></button>
   <div id="shopPanel" class="panel">
     <div class="panel-head"><span>🛒 Shape shop</span><button class="close" type="button" aria-label="Close">✕</button></div>
     <div class="items"></div>
   </div>
   <div id="optionsPanel" class="panel">
     <div class="panel-head"><span>⚙️ Choose your shape</span><button class="close" type="button" aria-label="Close">✕</button></div>
+    <div class="items"></div>
+  </div>
+  <div id="statsPanel" class="panel">
+    <div class="panel-head"><span>📊 Stats shop</span><button class="close" type="button" aria-label="Close">✕</button></div>
     <div class="items"></div>
   </div>
   <div id="hint">Click and drag anywhere to draw a squares</div>
@@ -297,7 +307,27 @@
   const MAN_SOURCES = ["man1.png"];              // save these next to index.html
   const SANDWICH_SOURCES = ["sandwich.png"];
 
-  const TREE_GROW_MS = 2.5 * 60 * 1000;  // play time needed for an apple
+  // Stats shop: each upgrade has tiers costing 10,000, then 5x more each time, up to 50 trillion
+  const UPGRADE_BASE_PRICE = 10_000;
+  const UPGRADE_PRICE_MULT = 5;
+  const UPGRADE_MAX_PRICE = 50_000_000_000_000;
+  const UPGRADE_PRICES = [];
+  for (let price = UPGRADE_BASE_PRICE; ; price *= UPGRADE_PRICE_MULT) {
+    UPGRADE_PRICES.push(Math.min(price, UPGRADE_MAX_PRICE));
+    if (price >= UPGRADE_MAX_PRICE) break;
+  }
+  // "step" is the effect of one tier
+  const UPGRADES = [
+    { id: "tree",     icon: "🌳", name: "Faster tree",           step: 0.10, effect: v => `grows ${v}% faster` },
+    { id: "rare",     icon: "🐠", name: "More rare fish",        step: 0.10, effect: v => `${v}% more often` },
+    { id: "goblin",   icon: "👺", name: "Slower goblin",         step: 0.08, effect: v => `takes ${v}% longer` },
+    { id: "puffer",   icon: "🐡", name: "Smaller pufferfish",    step: 0.05, effect: v => `${v}% smaller` },
+    { id: "sandwich", icon: "🥪", name: "More sandwiches",       step: 0.10, effect: v => `${v}% more often` },
+    { id: "dragon",   icon: "🐉", name: "Richer dragon",         step: 0.20, effect: v => `+${v}% dragon points` },
+    { id: "fish",     icon: "🐟", name: "More fish (🐟 and 🐠)", step: 0.10, effect: v => `${v}% more often` }
+  ];
+
+  const TREE_GROW_MS = 2 * 60 * 1000;  // play time needed for an apple
   const TREE_START_SCALE = 0.35;
   const APPLE_MULT = 3;
 
@@ -393,6 +423,8 @@
 
   let level = 0;             // index into LEVELS
   let levelAge = 0;          // play time spent on Earth (ms)
+  const tiers = Object.fromEntries(UPGRADES.map(u => [u.id, 0])); // reset on every visit
+  const bonusOf = id => tiers[id] * UPGRADES.find(u => u.id === id).step; // 0 until bought
   let goldStacks = 0;        // golden fish caught: +10% shape points each
   let goblinHolding = null;  // set to the stolen amount while a goblin has your points
 
@@ -825,7 +857,60 @@
     }
   }
 
+  const statsPanel = document.getElementById("statsPanel");
+  const shopBadge = document.getElementById("shopBadge");
+  const statsBadge = document.getElementById("statsBadge");
+  const upgradeItems = [];
+
+  function buyUpgrade(u) {
+    const price = UPGRADE_PRICES[tiers[u.id]];
+    if (price === undefined || goblinHolding !== null || stats.score < price) return;
+    tiers[u.id]++;
+    updateScore(-price);
+    renderTree();
+    sfx.coin();
+    showToast(`${u.icon} ${u.name}: tier ${tiers[u.id]} bought!`);
+  }
+
+  function buildStatsMenu() {
+    const list = statsPanel.querySelector(".items");
+    for (const u of UPGRADES) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "item";
+      const name = document.createElement("span");
+      name.className = "name";
+      const title = document.createElement("span");
+      const detail = document.createElement("small");
+      name.append(title, detail);
+      const status = document.createElement("span");
+      status.className = "status";
+      btn.append(name, status);
+      btn.addEventListener("click", () => { ensureAudio(); buyUpgrade(u); });
+      list.appendChild(btn);
+      upgradeItems.push({ u, btn, title, detail, status });
+    }
+  }
+
+  function renderUpgrades() {
+    const max = UPGRADE_PRICES.length;
+    for (const { u, btn, title, detail, status } of upgradeItems) {
+      const tier = tiers[u.id];
+      const price = UPGRADE_PRICES[tier];
+      const pct = t => Math.round(t * u.step * 100);
+      title.textContent = `${u.icon} ${u.name}`;
+      detail.textContent = `Tier ${tier}/${max} · ` +
+        (tier < max ? `next: ${u.effect(pct(tier + 1))}` : u.effect(pct(tier)));
+      status.textContent = tier < max ? `${price.toLocaleString()} pts` : "✅ Maxed";
+      btn.disabled = tier >= max || goblinHolding !== null || stats.score < price;
+    }
+    // "!" stays up while there is anything left to buy
+    shopBadge.hidden = SHAPES.every(shape => owned.has(shape.id));
+    statsBadge.hidden = UPGRADES.every(u => tiers[u.id] >= max);
+  }
+
   function renderMenus() {
+    renderUpgrades();
     for (const { shape, kind, btn, status } of menuItems) {
       const have = owned.has(shape.id);
       const using = selected === shape.id;
@@ -843,6 +928,7 @@
   function closePanels() {
     shopPanel.classList.remove("open");
     optionsPanel.classList.remove("open");
+    statsPanel.classList.remove("open");
   }
 
   function togglePanel(panel) {
@@ -854,9 +940,11 @@
 
   buildMenu(shopPanel, "shop");
   buildMenu(optionsPanel, "options");
+  buildStatsMenu();
   selectShape(selected);
   document.getElementById("shopBtn").addEventListener("click", () => togglePanel(shopPanel));
   document.getElementById("optionsBtn").addEventListener("click", () => togglePanel(optionsPanel));
+  document.getElementById("statsBtn").addEventListener("click", () => togglePanel(statsPanel));
   document.querySelectorAll(".panel .close").forEach(b => b.addEventListener("click", closePanels));
 
   // ---- anti-spam ----
@@ -1258,11 +1346,18 @@
 
   const CATCHERS = { fish: catchFish, gold: catchGold, puffer: catchPuffer };
 
+  function scheduleFish() {
+    setTimeout(() => {
+      spawnFish();
+      scheduleFish();
+    }, FISH_EVERY_MS / (1 + bonusOf("fish")));
+  }
+
   function scheduleGold() {
     setTimeout(() => {
       if (!document.hidden) spawnGold();
       scheduleGold();
-    }, randomInt(GOLD_MIN_DELAY_MS, GOLD_MAX_DELAY_MS));
+    }, randomInt(GOLD_MIN_DELAY_MS, GOLD_MAX_DELAY_MS) / ((1 + bonusOf("rare")) * (1 + bonusOf("fish"))));
   }
 
   function spawnGold() {
@@ -1283,7 +1378,8 @@
 
   function spawnPuffer() {
     const fromLeft = Math.random() < 0.5;
-    const s = launch("🐡", PUFFER_SIZE_PX, PUFFER_SWIM_MS, "fish", "puffer",
+    const size = Math.round(PUFFER_SIZE_PX * (1 - bonusOf("puffer")));
+    const s = launch("🐡", size, PUFFER_SWIM_MS, "fish", "puffer",
       { fromLeft, top: 100 + Math.random() * Math.max(40, window.innerHeight * 0.65 - 100) });
     const tag = document.createElement("span");
     tag.className = "puffer-tag";
@@ -1456,7 +1552,7 @@
         if (!overlaps(body, r)) continue;
         touched.add(sq);
         const shape = SHAPES.find(s => s.id === sq._shape) || SHAPES[0];
-        const bonus = updateScore(Math.round(DRAGON_BONUS * shape.points / 10 * shapeBoost()));
+        const bonus = updateScore(Math.round(DRAGON_BONUS * shape.points / 10 * shapeBoost() * (1 + bonusOf("dragon"))));
         stats.dragonTouches++;
         stats.dragonPoints += bonus;
         popText(`🐉 +${bonus.toLocaleString()}`, "plus big", r.left + r.width / 2, r.top + r.height / 2);
@@ -1624,7 +1720,8 @@
     if (document.hidden || stats.score <= 0) return scheduleGoblin();
     stats.goblins++;
     const pace = goblinPace();
-    const approachMs = GOBLIN_APPROACH_MS * pace, grabMs = GOBLIN_GRAB_MS * pace, escapeMs = GOBLIN_ESCAPE_MS * pace;
+    const slow = pace * (1 + bonusOf("goblin"));
+    const approachMs = GOBLIN_APPROACH_MS * slow, grabMs = GOBLIN_GRAB_MS * slow, escapeMs = GOBLIN_ESCAPE_MS * slow;
 
     const el = document.createElement("div");
     el.className = "goblin";
@@ -1732,7 +1829,7 @@
   function renderTree() {
     const k = Math.min(1, treeAge / TREE_GROW_MS);
     treeSvg.style.transform = `scale(${TREE_START_SCALE + (1 - TREE_START_SCALE) * k})`;
-    const left = Math.ceil((TREE_GROW_MS - treeAge) / 1000);
+    const left = Math.ceil((TREE_GROW_MS - treeAge) / (1 + bonusOf("tree")) / 1000);
     treeLabel.textContent = k >= 1 ? "🍎 Pick the apple!" :
       `🌳 Apple in ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
   }
@@ -1757,7 +1854,7 @@
     renderLevel();
     checkLevel();
     if (treeAge >= TREE_GROW_MS) return;
-    treeAge = Math.min(TREE_GROW_MS, treeAge + dt);
+    treeAge = Math.min(TREE_GROW_MS, treeAge + dt * (1 + bonusOf("tree")));
     renderTree();
     if (treeAge >= TREE_GROW_MS) {
       apple.style.display = "block";
@@ -1800,7 +1897,7 @@
   }
 
   function scheduleSandwich() {
-    setTimeout(spawnSandwich, randomInt(SANDWICH_MIN_DELAY_MS, SANDWICH_MAX_DELAY_MS));
+    setTimeout(spawnSandwich, randomInt(SANDWICH_MIN_DELAY_MS, SANDWICH_MAX_DELAY_MS) / (1 + bonusOf("sandwich")));
   }
 
   // He waits until he's fed; the next countdown starts after that
@@ -1877,7 +1974,7 @@
     if (started) return;
     started = true;
     evilAllowed = allowEvil;
-    setInterval(spawnFish, FISH_EVERY_MS);
+    scheduleFish();
     setInterval(spawnBats, BATS_EVERY_MS);
     setInterval(sharkWarning, SHARK_EVERY_MS);
     scheduleDragon();
@@ -1949,6 +2046,7 @@
       [15, s.history.length
         ? `🗺️ Last shapes: ${s.history.slice(-10).join("")}` : ""],
       [8.5, `🥪 Sandwiches delivered: ${s.sandwiches} 😋`],
+      [7.5, `📊 Upgrade tiers bought: ${Object.values(tiers).reduce((a, b) => a + b, 0)} 🔧`],
       [0, link ? `🎲 TELL YOUR FRIENDS!!!!!!! Can you beat me? 👉 ${link}` : "🎲 Can you beat me? 👀"],
       [22, "sometimes i think that i live outside of god's image."],
       [23, "🌎🌍🌏🗺️🧭🐟🐴🟦"]
