@@ -120,6 +120,10 @@
   @keyframes levelpop { from { transform: scale(0.2) rotate(-8deg); } to { transform: scale(1) rotate(0); } }
 
   #stopwatch { position: fixed; left: 14px; bottom: 106px; z-index: 3; padding: 7px 12px; font-size: 0.95rem; font-weight: 700; font-variant-numeric: tabular-nums; color: #fff; background: rgba(0, 0, 0, 0.55); border-radius: 999px; pointer-events: none; user-select: none; }
+  #cheeseCount { position: fixed; left: 14px; bottom: 150px; z-index: 3; padding: 7px 12px; font-size: 0.95rem; font-weight: 700; font-variant-numeric: tabular-nums; color: #fff; background: rgba(0, 0, 0, 0.55); border-radius: 999px; pointer-events: none; }
+  @media (max-height: 500px) { #cheeseCount { left: 200px; bottom: 56px; } }
+  .cheese { position: fixed; z-index: 12; width: 54px; height: 54px; display: flex; align-items: center; justify-content: center; padding: 0; font-size: 40px; line-height: 1; background: none; border: 0; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; filter: drop-shadow(0 2px 3px rgba(0,0,0,.35)); animation: cheesebob 1.4s ease-in-out infinite alternate; }
+  @keyframes cheesebob { from { translate: 0 -4px; rotate: -8deg; } to { translate: 0 4px; rotate: 8deg; } }
   @media (max-height: 500px) { #stopwatch { left: 200px; } } /* clear of the level box on short screens */
 
   /* sandwich man */
@@ -260,6 +264,7 @@
   <div id="toast"></div>
   <button id="share" type="button">📤 Share my score 🎉</button>
   <div id="level"></div>
+  <div id="cheeseCount" aria-label="Cheese collected">🧀 0</div>
   <div id="stopwatch" role="timer" aria-label="Total play time">⏱️ 0:00</div>
   <div id="credit">Maps: Solar System Scope (CC BY 4.0) and NASA, via Wikimedia Commons</div>
   <div id="tree">
@@ -336,6 +341,9 @@
   const AMBIENT_MIN_DELAY_MS = 10_000;
   const AMBIENT_MAX_DELAY_MS = 40_000;
   const AMBIENT_CROSS_MS = 10000;  // time to drift across the screen
+
+  const CHEESE_EVERY_MS = 30_000;
+  const CHEESE_MIN = 3, CHEESE_MAX = 9;
 
   const BOSS_HITS = 50;
   const BOSS_LAP_MS = 12000;     // one circuit of the screen
@@ -520,7 +528,7 @@
     fish: 0, fishCaught: 0, squaresLost: 0, sharksScared: 0,
     gnomes: 0, gnomePoints: 0, special: 0, ultra: 0, ultraBoosts: 0, evil: 0,
     spamHits: 0, spamLost: 0, dragons: 0, dragonTouches: 0, dragonPoints: 0,
-    goblins: 0, goblinsCaught: 0, goblinThefts: 0, apples: 0, puffers: 0, sandwiches: 0, ambients: 0, history: []
+    goblins: 0, goblinsCaught: 0, goblinThefts: 0, apples: 0, puffers: 0, sandwiches: 0, ambients: 0, cheese: 0, history: []
   };
 
   let level = 0;             // index into LEVELS
@@ -2233,6 +2241,41 @@
     }, randomInt(AMBIENT_MIN_DELAY_MS, AMBIENT_MAX_DELAY_MS));
   }
 
+  // ---- cheese: groups appear every 30s and stay until tapped ----
+  const cheeseCountEl = document.getElementById("cheeseCount");
+  const renderCheese = () => { cheeseCountEl.textContent = `🧀 ${big(stats.cheese)}`; };
+
+  function spawnCheeseGroup() {
+    const n = randomInt(CHEESE_MIN, CHEESE_MAX);
+    for (let i = 0; i < n; i++) {
+      const el = document.createElement("button");
+      el.type = "button";
+      el.className = "cheese";
+      el.textContent = "🧀";
+      el.setAttribute("aria-label", "Collect cheese");
+      el.style.left = 10 + Math.random() * Math.max(0, window.innerWidth - 74) + "px";
+      el.style.top = 60 + Math.random() * Math.max(0, window.innerHeight - 190) + "px";
+      el.style.animationDelay = -Math.random() * 1.4 + "s";
+      el.addEventListener("pointerdown", e => {
+        e.preventDefault();
+        e.stopPropagation(); // collecting never draws a shape
+        ensureAudio();
+        el.remove();
+        stats.cheese++;
+        renderCheese();
+        tone(700 + Math.random() * 300, 0.08, { type: "triangle", vol: 0.12 });
+      });
+      document.body.appendChild(el);
+    }
+  }
+
+  function scheduleCheese() {
+    setTimeout(() => {
+      if (!document.hidden && !bossFight) spawnCheeseGroup();
+      scheduleCheese();
+    }, CHEESE_EVERY_MS);
+  }
+
   function spawnAmbient(a) {
     const el = picture("ambient", a.url, a.emoji);
     el.setAttribute("role", "button");
@@ -2286,6 +2329,7 @@
     schedulePuffer();
     scheduleSandwich();
     AMBIENTS.forEach(scheduleAmbient);
+    scheduleCheese();
     treeLast = performance.now();
     setInterval(growTree, 250);
     epilepsy.close();
@@ -2350,6 +2394,7 @@
         ? `🗺️ Last shapes: ${s.history.slice(-10).join("")}` : ""],
       [8.5, `🥪 Sandwiches delivered: ${s.sandwiches} 😋`],
       [7.5, `📊 Upgrade tiers bought: ${Object.values(tiers).reduce((a, b) => a + b, 0)} 🔧`],
+      [9.4, `🧀 Cheese collected: ${s.cheese}`],
       [9.5, `✨ Bonus friends tapped: ${s.ambients} 🎁`],
       [0, link ? `🎲 TELL YOUR FRIENDS!!!!!!! Can you beat me? 👉 ${link}` : "🎲 Can you beat me? 👀"],
       [22, "sometimes i think that i live outside of god's image."],
