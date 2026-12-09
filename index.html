@@ -328,7 +328,8 @@
   const FINLAY_TITLE = "SUPER DUPER WOOHOO FINLAY MACCUISH GREEN SPECIAL";
 
   const BEN_CHANCE = 0.0005;     // base chance per shape for BEN: 0.1%...
-  const BEN_PITY_DRAWS = 1000;   // ...rising evenly with every draw without one, certain after 300
+  const BEN_PITY_START = 800;   // the chance stays at the base value until this many draws without one...
+  const BEN_PITY_DRAWS = 1000;   // ...then rising evenly to certain after this many
   const BEN_MULT = 1.5;         // every stats-shop bonus, per BEN, stacking
   const BEN_SOURCES = ["ben.jpg"];   // save next to index.html
   const FLAG_SOURCES = ["flag.jpg"]; // the overlay
@@ -1429,7 +1430,8 @@
     // 5% ULTRA SPECIAL; otherwise an independent 35% chance for a picture
     let tag = "";
     // BEN is rolled first so the guarantee after 300 draws can't be pre-empted
-    const benRoll = Math.random() < Math.min(1, BEN_CHANCE + (1 - BEN_CHANCE) * benMisses / BEN_PITY_DRAWS);
+    const benRoll = Math.random() < (benMisses <= BEN_PITY_START ? BEN_CHANCE
+      : Math.min(1, BEN_CHANCE + (1 - BEN_CHANCE) * (benMisses - BEN_PITY_START) / (BEN_PITY_DRAWS - BEN_PITY_START)));
     if (!benRoll) benMisses++;
     if (benRoll) {
       tag = "🧅";
