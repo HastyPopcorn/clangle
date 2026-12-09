@@ -318,6 +318,9 @@
   }
   // "step" is the effect of one tier
   const UPGRADES = [
+    // odds: each tier removes an equal share of every shape's losing chance; the last tier = always positive
+    { id: "odds",     icon: "🎲", name: "Better odds",           step: 1 / UPGRADE_PRICES.length,
+      effect: v => v >= 100 ? "shapes are never negative" : `${v}% fewer negative shapes` },
     { id: "tree",     icon: "🌳", name: "Faster tree",           step: 0.10, effect: v => `grows ${v}% faster` },
     { id: "rare",     icon: "🐠", name: "More rare fish",        step: 0.10, effect: v => `${v}% more often` },
     { id: "goblin",   icon: "👺", name: "Slower goblin",         step: 0.08, effect: v => `takes ${v}% longer` },
@@ -1121,7 +1124,7 @@
 
     // per-shape odds: win or lose the shape's point value
     const shape = SHAPES.find(s => s.id === sq._shape);
-    const won = Math.random() < shape.winChance;
+    const won = Math.random() < shape.winChance + (1 - shape.winChance) * bonusOf("odds");
 
     // ULTRA boost covers this shape if it's one of the next 10 after an ultra find
     const boosted = ultra.left > 0;
